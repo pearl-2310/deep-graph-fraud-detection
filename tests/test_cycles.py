@@ -1,0 +1,17 @@
+"""Tests for the circular-flow detectors (time-ordered cycles, value retention, max-flow round trip)."""
+
+import networkx as nx
+from fraudgraph.analytics import cycles
+
+
+def _ring(n=5, amount=1000.0, decay=0.97, t0=0):
+    d = nx.DiGraph()
+    for i in range(n):
+        amount *= decay
+        d.add_edge(f"a{i}", f"a{(i + 1) % n}", weight=amount, count=1, first_ts=t0 + i * 100, last_ts=t0 + i * 100)
+    return d
+
+
+def test_detects_time_ordered_value_retaining_cycle():
+    found = cycles.find_cycles(_ring())
+    assert len(found) == 1 and found[0]["length"] == 5 and found[0]["retention"] > 0.9

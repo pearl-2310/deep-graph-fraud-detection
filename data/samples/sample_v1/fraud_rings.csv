@@ -1,0 +1,11 @@
+fraud_ring_id,primary_pattern_type,ring_size,planted_transaction_count
+FR001,coordinated_account_group,7,20
+FR002,coordinated_account_group,8,20
+FR003,coordinated_account_group,10,20
+FR004,circular_transaction_flow,4,20
+FR005,circular_transaction_flow,5,20
+FR006,shared_identity_connection,5,20
+FR007,shared_identity_connection,5,20
+FR008,synthetic_identity_activity,7,20
+FR009,synthetic_identity_activity,10,20
+FR010,cross_provider_coordination,4,20

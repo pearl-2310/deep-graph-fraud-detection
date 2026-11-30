@@ -1,0 +1,11 @@
+provider_id,provider_type,provider_name,provider_status
+P001,bank,Synthetic Provider 01,active
+P002,financial_institution,Synthetic Provider 02,active
+P003,payment_service,Synthetic Provider 03,active
+P004,payment_service,Synthetic Provider 04,active
+P005,payment_service,Synthetic Provider 05,active
+P006,financial_institution,Synthetic Provider 06,active
+P007,bank,Synthetic Provider 07,active
+P008,financial_institution,Synthetic Provider 08,active
+P009,bank,Synthetic Provider 09,active
+P010,bank,Synthetic Provider 10,active

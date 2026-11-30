@@ -1,11 +1,12 @@
 
-"""Fraud typologies and validated graph artifact loading."""
+"""Fraud typologies, graph artifact loading, and cluster classification."""
 
 from __future__ import annotations
 
 import pickle
 from collections.abc import Mapping
 from pathlib import Path
+from typing import Any
 
 import networkx as nx
 
@@ -20,7 +21,7 @@ TYPES = {
     "MULE_HUB": (
         "Hub-and-spoke mule network",
         "One collection account receives many small payments from outside accounts (victims), fans the money "
-        "out to a set of mule accounts, which forward it to a collector. Signature: extreme in-degree at the hub, "
+        "out to a set of mule accounts, which forward them to a collector. Signature: extreme in-degree at the hub, "
         "fan-out then fan-in, partial shared infrastructure.",
     ),
     "SYNTHETIC_CLUSTER": (
@@ -85,3 +86,142 @@ def _load_graph(artifacts_dir: Path) -> tuple[nx.Graph, nx.Graph]:
         )
 
     return undirected, transfers
+
+
+def classify(
+    u: nx.Graph,
+    d: nx.DiGraph,
+    members: set[str],
+    cycles: list[dict[str, Any]],
+) -> tuple[str, dict[str, Any]]:
+    """Classify a suspicious cluster using its internal graph structure.
+
+    The thresholds are heuristic rules supplied by the project handoff.
+    They should be validated against representative labelled data before
+    being treated as production fraud-detection thresholds.
+    """
+    if not isinstance(u, nx.Graph) or u.is_directed():
+        raise ValueError("u must be an undirected NetworkX graph.")
+
+    if not isinstance(d, nx.DiGraph):
+        raise ValueError("d must be a directed NetworkX graph.")
+
+    if not isinstance(members, set) or not members:
+        raise ValueError("members must be a non-empty set of node IDs.")
+
+    if not all(isinstance(node, str) and node.strip() for node in members):
+        raise ValueError("members must contain non-empty string node IDs.")
+
+    if not isinstance(cycles, list):
+        raise ValueError("cycles must be a list of cycle dictionaries.")
+
+    missing_nodes = members.difference(u.nodes)
+    if missing_nodes:
+        raise ValueError(
+            "Cluster members are missing from the undirected graph: "
+            f"{sorted(missing_nodes)}"
+        )
+
+    missing_kinds = [
+        node for node in members
+        if not isinstance(u.nodes[node].get("kind"), str)
+        or not u.nodes[node]["kind"].strip()
+    ]
+    if missing_kinds:
+        raise ValueError(
+            "Cluster members have missing or invalid kind attributes: "
+            f"{sorted(missing_kinds)}"
+        )
+
+    accounts = {
+        node for node in members
+        if u.nodes[node]["kind"] == "account"
+    }
+    users = {
+        node for node in members
+        if u.nodes[node]["kind"] == "user"
+    }
+
+    # Restrict transaction calculations to the suspicious cluster.
+    internal = d.subgraph(accounts)
+    account_count = len(accounts)
+    internal_transfers_per_account = (
+        internal.number_of_edges() / account_count if account_count else 0.0
+    )
+
+    # Count only account nodes from detected cycles that belong to this cluster.
+    cycle_accounts: set[str] = set()
+
+    for index, cycle in enumerate(cycles):
+        if not isinstance(cycle, dict):
+            raise ValueError(f"Cycle at index {index} must be a dictionary.")
+
+        cycle_nodes = cycle.get("nodes")
+        if not isinstance(cycle_nodes, (list, tuple, set)):
+            raise ValueError(
+                f"Cycle at index {index} must contain a 'nodes' collection."
+            )
+
+        for node in cycle_nodes:
+            if node in accounts:
+                cycle_accounts.add(node)
+
+    cycle_coverage = (
+        len(cycle_accounts) / account_count if account_count else 0.0
+    )
+
+    # Convert the degree view into numeric values before selecting the hub.
+    internal_in_degrees = dict(internal.in_degree())
+    internal_out_degrees = dict(internal.out_degree())
+
+    hub_account = None
+    max_in_degree = 0
+    hub_out_degree = 0
+
+    if accounts:
+        hub_account = max(
+            accounts,
+            key=lambda node: internal_in_degrees.get(node, 0),
+        )
+        max_in_degree = internal_in_degrees.get(hub_account, 0)
+        hub_out_degree = internal_out_degrees.get(hub_account, 0)
+
+    # Count device connections only to users inside this cluster.
+    device_user_counts: dict[str, int] = {}
+
+    for user in users:
+        for neighbor in u.neighbors(user):
+            if (
+                neighbor in members
+                and u.nodes[neighbor].get("kind") == "device"
+            ):
+                device_user_counts[neighbor] = (
+                    device_user_counts.get(neighbor, 0) + 1
+                )
+
+    max_device_share = max(device_user_counts.values(), default=0)
+
+    stats: dict[str, Any] = {
+        "n_users": len(users),
+        "n_accounts": account_count,
+        "internal_transfers_per_account": round(
+            internal_transfers_per_account, 2
+        ),
+        "cycle_coverage": round(cycle_coverage, 2),
+        "max_in_degree": max_in_degree,
+        "max_device_share": max_device_share,
+        "hub_account": (
+            hub_account if max_in_degree >= 8 else None
+        ),
+    }
+
+    if max_in_degree >= 8 and hub_out_degree >= 4:
+        return "MULE_HUB", stats
+
+    if cycle_coverage >= 0.6 and internal_transfers_per_account < 2.5:
+        return "CIRCULAR_RING", stats
+
+    if len(users) >= 6 and max_device_share >= 5:
+        return "SYNTHETIC_CLUSTER", stats
+
+    return "UNCLASSIFIED", stats

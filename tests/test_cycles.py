@@ -15,3 +15,7 @@ def _ring(n=5, amount=1000.0, decay=0.97, t0=0):
 def test_detects_time_ordered_value_retaining_cycle():
     found = cycles.find_cycles(_ring())
     assert len(found) == 1 and found[0]["length"] == 5 and found[0]["retention"] > 0.9
+
+
+def test_ignores_cycle_that_loses_value():
+    assert cycles.find_cycles(_ring(decay=0.3)) == []

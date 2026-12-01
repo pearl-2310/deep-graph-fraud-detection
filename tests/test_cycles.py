@@ -19,3 +19,12 @@ def test_detects_time_ordered_value_retaining_cycle():
 
 def test_ignores_cycle_that_loses_value():
     assert cycles.find_cycles(_ring(decay=0.3)) == []
+
+
+def test_ignores_time_infeasible_cycle():
+    d = _ring()
+    # every hop happens strictly BEFORE the previous one, so money cannot travel around the loop in order
+    for i in range(5):
+        a, b = f"a{i}", f"a{(i + 1) % 5}"
+        d[a][b]["first_ts"] = d[a][b]["last_ts"] = 500 - i * 100
+    assert cycles.find_cycles(d) == []

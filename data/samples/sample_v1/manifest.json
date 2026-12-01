@@ -1,0 +1,50 @@
+﻿{
+    "dataset_id":  "sample_v1",
+    "profile":  "sample",
+    "seed":  42,
+    "generator_commit":  "ba50f07935391dc67e52cabff7511a0577f24537",
+    "files":  [
+                  {
+                      "file":  "accounts.csv",
+                      "rows":  700,
+                      "size_bytes":  39054,
+                      "sha256":  "7CC93C3531F5981AC3199627DC654DDA3D9CA2E1EB0711A475C55B7DB62EC37E"
+                  },
+                  {
+                      "file":  "customers.csv",
+                      "rows":  500,
+                      "size_bytes":  25294,
+                      "sha256":  "E35E3774166C966BC2EAAC099739BDB82228D9630BCC42862488DB50909E1307"
+                  },
+                  {
+                      "file":  "customer_identity_links.csv",
+                      "rows":  558,
+                      "size_bytes":  9511,
+                      "sha256":  "E9314162FE12B7B8AA724EBFB35B14ECB383AE34E780842FF49228F8A6742C61"
+                  },
+                  {
+                      "file":  "fraud_rings.csv",
+                      "rows":  10,
+                      "size_bytes":  462,
+                      "sha256":  "CD454C5D6A6435F38309A5826348AC9646CE16D659BDA89FBC1D9EA5EAE8669E"
+                  },
+                  {
+                      "file":  "identities.csv",
+                      "rows":  550,
+                      "size_bytes":  25870,
+                      "sha256":  "D9D565B97BC4C8E79E564DDA6B522DF0F277B43DEFBB7066C5273EFC9F0D47E7"
+                  },
+                  {
+                      "file":  "providers.csv",
+                      "rows":  10,
+                      "size_bytes":  541,
+                      "sha256":  "0E24329EE039A0659C4C640801F01E47E3218016E85AC5F627300A2A3BD020B8"
+                  },
+                  {
+                      "file":  "transactions.csv",
+                      "rows":  2000,
+                      "size_bytes":  169739,
+                      "sha256":  "38C5555C90BC8806EF7F9017B2EAADFF31F1FF92B5E26079B9B47163880A76D6"
+                  }
+              ]
+}

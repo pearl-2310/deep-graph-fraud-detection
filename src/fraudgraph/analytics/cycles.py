@@ -75,3 +75,25 @@ def find_cycles(d: nx.DiGraph, max_len: int = 8, min_retention: float = 0.6,
             out.append({"nodes": cyc, "length": len(cyc), "total_amount": float(sum(amounts)),
                         "retention": float(retention)})
     return out
+
+
+def find_cycles_in_communities(d: nx.DiGraph, part: dict[str, int], **kw) -> list[dict]:
+    """Run the cycle search inside each community's transfer subgraph.
+
+    Real rings are often wired into the giant SCC (via camouflage payments), which `find_cycles` skips
+    for speed. Community detection first shrinks the search space, so cycles are still found.
+    """
+    by_comm: dict[int, list[str]] = {}
+    for n in d.nodes:
+        if n in part:
+            by_comm.setdefault(part[n], []).append(n)
+    out, seen = [], set()
+    for nodes in by_comm.values():
+        if len(nodes) < 3:
+            continue
+        for c in find_cycles(d.subgraph(nodes), **kw):
+            key = frozenset(c["nodes"])
+            if key not in seen:
+                seen.add(key)
+                out.append(c)
+    return out

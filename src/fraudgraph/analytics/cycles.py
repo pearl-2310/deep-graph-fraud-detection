@@ -97,3 +97,14 @@ def find_cycles_in_communities(d: nx.DiGraph, part: dict[str, int], **kw) -> lis
                 seen.add(key)
                 out.append(c)
     return out
+
+
+def all_cycles(d: nx.DiGraph, part: dict[str, int] | None = None, **kw) -> list[dict]:
+    """Global (small-SCC) search + community-restricted search, de-duplicated."""
+    res = find_cycles(d, **kw)
+    seen = {frozenset(c["nodes"]) for c in res}
+    if part:
+        for c in find_cycles_in_communities(d, part, **kw):
+            if frozenset(c["nodes"]) not in seen:
+                res.append(c)
+    return res

@@ -11,6 +11,7 @@ Three complementary detectors on the account->account money-flow graph:
 from __future__ import annotations
 
 import networkx as nx
+import pandas as pd
 
 
 def _retention(amounts: list[float]) -> float:
@@ -108,3 +109,12 @@ def all_cycles(d: nx.DiGraph, part: dict[str, int] | None = None, **kw) -> list[
             if frozenset(c["nodes"]) not in seen:
                 res.append(c)
     return res
+
+
+def cycle_participation(cycles: list[dict], nodes) -> pd.Series:
+    s = pd.Series(0, index=list(nodes), dtype=int)
+    for c in cycles:
+        for n in c["nodes"]:
+            if n in s.index:
+                s[n] += 1
+    return s.rename("n_cycles")

@@ -118,3 +118,19 @@ def cycle_participation(cycles: list[dict], nodes) -> pd.Series:
             if n in s.index:
                 s[n] += 1
     return s.rename("n_cycles")
+
+
+def round_trip_flow(d: nx.DiGraph, node: str) -> float:
+    """Max flow from `node` back to `node` (node split into source `out` / sink `in`)."""
+    f = nx.DiGraph()
+    src, snk = ("src", node), ("snk", node)
+    for a, b, w in d.edges(data="weight"):
+        a2 = src if a == node else a
+        b2 = snk if b == node else b
+        if a2 == src and b2 == snk:
+            continue
+        f.add_edge(a2, b2, capacity=w)
+    if src not in f or snk not in f:
+        return 0.0
+    value, _ = nx.maximum_flow(f, src, snk)
+    return float(value)

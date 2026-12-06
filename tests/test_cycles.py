@@ -28,3 +28,9 @@ def test_ignores_time_infeasible_cycle():
         a, b = f"a{i}", f"a{(i + 1) % 5}"
         d[a][b]["first_ts"] = d[a][b]["last_ts"] = 500 - i * 100
     assert cycles.find_cycles(d) == []
+
+
+def test_round_trip_flow_equals_ring_bottleneck():
+    d = _ring(amount=1000)
+    bottleneck = min(w for *_, w in d.edges(data="weight"))
+    assert abs(cycles.round_trip_flow(d, "a0") - bottleneck) < 1e-6

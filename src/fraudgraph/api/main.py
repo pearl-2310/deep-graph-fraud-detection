@@ -1,3 +1,4 @@
+
 """Week 4: real-time fraud-risk scoring API.
 
 Run:  uvicorn fraudgraph.api.main:app --reload      then open  http://localhost:8000/docs
@@ -6,6 +7,7 @@ from __future__ import annotations
 
 from contextlib import asynccontextmanager
 from fastapi import FastAPI
+from pydantic import BaseModel, Field
 from fraudgraph.scoring import Scorer
 
 
@@ -20,3 +22,14 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="Syndicated Fraud Graph API", version="0.1.0", lifespan=lifespan)
+
+
+class NewEntity(BaseModel):
+    kind: str = Field("account", pattern="^(user|account)$")
+    neighbors: list[str] = Field(..., min_length=1, description="IDs of existing nodes this entity is linked to "
+                                 "(its owner, device, IP, counterparties).")
+
+
+@app.get("/health")
+def health():
+    return {"status": "ok", "entities_scored": int(len(state["scorer"].scores))}

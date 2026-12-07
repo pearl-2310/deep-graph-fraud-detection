@@ -1,4 +1,3 @@
-
 """Week 4: real-time fraud-risk scoring API.
 
 Run:  uvicorn fraudgraph.api.main:app --reload      then open  http://localhost:8000/docs
@@ -6,7 +5,7 @@ Run:  uvicorn fraudgraph.api.main:app --reload      then open  http://localhost:
 from __future__ import annotations
 
 from contextlib import asynccontextmanager
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
 from fraudgraph.scoring import Scorer
 
@@ -33,3 +32,12 @@ class NewEntity(BaseModel):
 @app.get("/health")
 def health():
     return {"status": "ok", "entities_scored": int(len(state["scorer"].scores))}
+
+
+@app.get("/score/{entity_id}")
+def score(entity_id: str):
+    """Risk score + explanation for an entity already in the graph."""
+    try:
+        return state["scorer"].score_entity(entity_id)
+    except KeyError:
+        raise HTTPException(404, f"entity '{entity_id}' not found (only users and accounts are scored)")

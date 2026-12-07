@@ -1,0 +1,33 @@
+{
+  "status": "PASS",
+  "summary": {
+    "total_nodes": 3760,
+    "total_relationships": 7958
+  },
+  "node_counts": {
+    "Customer": 500,
+    "Identity": 550,
+    "Account": 700,
+    "Provider": 10,
+    "Transaction": 2000
+  },
+  "relationship_counts": {
+    "OWNS": 700,
+    "USES_IDENTITY": 558,
+    "MAINTAINS": 700,
+    "INITIATED": 2000,
+    "RECEIVED": 2000,
+    "PROCESSED_BY": 2000
+  },
+  "validation": {
+    "passed": true,
+    "checks": {
+      "required_node_labels_present": true,
+      "node_labels_match_buckets": true,
+      "unique_nonempty_node_ids": true,
+      "valid_relationship_types_and_directions": true,
+      "relationship_endpoints_exist": true
+    },
+    "errors": []
+  }
+}

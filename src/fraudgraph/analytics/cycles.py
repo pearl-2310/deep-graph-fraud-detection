@@ -134,3 +134,18 @@ def round_trip_flow(d: nx.DiGraph, node: str) -> float:
         return 0.0
     value, _ = nx.maximum_flow(f, src, snk)
     return float(value)
+
+
+def round_trip_table(d: nx.DiGraph, max_scc: int = 60) -> pd.DataFrame:
+    """Round-trip flow for every account that sits in a non-trivial SCC (skips giant SCCs for speed)."""
+    rows = []
+    for comp in nx.strongly_connected_components(d):
+        if not (3 <= len(comp) <= max_scc):
+            continue
+        sub = d.subgraph(comp)
+        for n in comp:
+            out_w = sum(w for _, _, w in sub.out_edges(n, data="weight"))
+            rt = round_trip_flow(sub, n)
+            rows.append({"account": n, "round_trip_flow": rt, "round_trip_ratio": rt / out_w if out_w else 0.0})
+    return pd.DataFrame(rows).set_index("account") if rows else pd.DataFrame(
+        columns=["round_trip_flow", "round_trip_ratio"])

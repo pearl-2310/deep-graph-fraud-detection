@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import networkx as nx
+import pandas as pd
+
 from fraudgraph.config import settings
 
 
@@ -31,3 +33,27 @@ def detect(u: nx.Graph, method: str = "louvain", **kw) -> dict[str, int]:
         except ImportError:
             print("[warn] igraph/leidenalg not installed - falling back to Louvain")
     return louvain(u, **kw)
+
+
+def community_table(u: nx.Graph, part: dict[str, int]) -> pd.DataFrame:
+    """One row per community: size, density, composition, and (if labels exist) fraud rate."""
+    members: dict[int, list[str]] = {}
+    for n, c in part.items():
+        members.setdefault(c, []).append(n)
+    rows = []
+    for c, nodes in members.items():
+        sub = u.subgraph(nodes)
+        kinds = pd.Series([u.nodes[n]["kind"] for n in nodes]).value_counts()
+        labelled = [u.nodes[n]["is_fraud"] for n in nodes if "is_fraud" in u.nodes[n]]
+        rows.append({
+            "community": c,
+            "size": len(nodes),
+            "edges": sub.number_of_edges(),
+            "density": nx.density(sub) if len(nodes) > 1 else 0.0,
+            "n_users": int(kinds.get("user", 0)),
+            "n_accounts": int(kinds.get("account", 0)),
+            "n_devices": int(kinds.get("device", 0)),
+            "n_ips": int(kinds.get("ip", 0)),
+            "fraud_rate": float(sum(labelled) / len(labelled)) if labelled else float("nan"),
+        })
+    return pd.DataFrame(rows).sort_values("size", ascending=False).reset_index(drop=True)

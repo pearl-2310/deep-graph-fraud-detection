@@ -149,3 +149,7 @@ def round_trip_table(d: nx.DiGraph, max_scc: int = 60) -> pd.DataFrame:
             rows.append({"account": n, "round_trip_flow": rt, "round_trip_ratio": rt / out_w if out_w else 0.0})
     return pd.DataFrame(rows).set_index("account") if rows else pd.DataFrame(
         columns=["round_trip_flow", "round_trip_ratio"])
+
+
+def suspicious_sccs(d: nx.DiGraph, min_size: int = 3) -> list[set]:
+    return [c for c in nx.strongly_connected_components(d) if len(c) >= min_size]

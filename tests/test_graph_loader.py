@@ -1,5 +1,4 @@
-﻿from dataclasses import replace
-
+﻿
 import pytest
 
 from fraudgraph.graph.mapping import (
@@ -16,11 +15,11 @@ class MockGraphAdapter:
     def __init__(
         self,
         fail_node_labels=None,
-        fail_relationship_batches=None,
+        fail_relationship_calls=None,
     ):
         self.fail_node_labels = set(fail_node_labels or ())
-        self.fail_relationship_batches = set(
-            fail_relationship_batches or ()
+        self.fail_relationship_calls = set(
+            fail_relationship_calls or ()
         )
 
         self.node_batches = []
@@ -44,7 +43,7 @@ class MockGraphAdapter:
             ("relationships", "relationships", len(batch))
         )
 
-        if self.relationship_attempts in self.fail_relationship_batches:
+        if self.relationship_attempts in self.fail_relationship_calls:
             raise RuntimeError("Simulated relationship failure")
 
         self.relationship_batches.append(batch)
@@ -62,6 +61,7 @@ def test_successful_batch_loading():
         mapping,
         adapter,
         batch_size=1000,
+        retry_delay=0,
     )
 
     assert summary.successful
@@ -71,8 +71,10 @@ def test_successful_batch_loading():
     assert summary.loaded_relationships == 7958
     assert summary.total_failed == 0
     assert summary.total_skipped == 0
+    assert summary.retries_attempted == 0
 
     phases = [event[0] for event in adapter.events]
+
     last_node = max(
         i for i, phase in enumerate(phases)
         if phase == "nodes"
@@ -96,6 +98,7 @@ def test_node_failure_prevents_relationship_loading():
         adapter,
         batch_size=500,
         continue_on_error=True,
+        retry_delay=0,
     )
 
     assert summary.failed_nodes == 700
@@ -104,6 +107,7 @@ def test_node_failure_prevents_relationship_loading():
     assert summary.skipped_relationships == 7958
     assert summary.failed_relationships == 0
     assert adapter.relationship_attempts == 0
+    assert summary.retries_attempted == 4
     assert not summary.successful
 
 
@@ -118,6 +122,7 @@ def test_stop_on_first_node_failure():
         adapter,
         batch_size=500,
         continue_on_error=False,
+        retry_delay=0,
     )
 
     assert summary.loaded_nodes == 500
@@ -125,13 +130,40 @@ def test_stop_on_first_node_failure():
     assert summary.skipped_nodes == 2760
     assert summary.skipped_relationships == 7958
     assert summary.stopped_early
+    assert summary.retries_attempted == 2
     assert adapter.relationship_attempts == 0
 
 
-def test_relationship_batch_failure_is_recorded():
+def test_transient_relationship_failure_recovers(caplog):
     mapping = get_mapping()
+
+    # The second relationship call fails once, then succeeds on retry.
     adapter = MockGraphAdapter(
-        fail_relationship_batches={2}
+        fail_relationship_calls={2}
+    )
+
+    summary = load_graph_mapping(
+        mapping,
+        adapter,
+        batch_size=2000,
+        retry_delay=0,
+        max_retries=2,
+    )
+
+    assert summary.successful
+    assert summary.loaded_relationships == 7958
+    assert summary.failed_relationships == 0
+    assert summary.retries_attempted == 1
+    assert summary.batches_failed == 0
+    assert "Retrying" in caplog.text
+
+
+def test_permanent_relationship_failure_is_recorded():
+    mapping = get_mapping()
+
+    # Calls 2, 3 and 4 represent the second batch's three attempts.
+    adapter = MockGraphAdapter(
+        fail_relationship_calls={2, 3, 4}
     )
 
     summary = load_graph_mapping(
@@ -139,6 +171,8 @@ def test_relationship_batch_failure_is_recorded():
         adapter,
         batch_size=2000,
         continue_on_error=True,
+        max_retries=2,
+        retry_delay=0,
     )
 
     assert summary.loaded_nodes == 3760
@@ -146,8 +180,14 @@ def test_relationship_batch_failure_is_recorded():
     assert summary.failed_relationships == 2000
     assert summary.loaded_relationships == 5958
     assert summary.batches_failed == 1
+    assert summary.retries_attempted == 2
     assert len(summary.failures) == 1
-    assert summary.failures[0].phase == "relationships"
+
+    failure = summary.failures[0]
+
+    assert failure.phase == "relationships"
+    assert failure.attempts == 3
+    assert failure.error_type == "RuntimeError"
 
 
 @pytest.mark.parametrize(
@@ -193,6 +233,40 @@ def test_invalid_continue_on_error_is_rejected():
             get_mapping(),
             adapter,
             continue_on_error="yes",
+        )
+
+    assert adapter.events == []
+
+
+@pytest.mark.parametrize(
+    "max_retries",
+    [-1, 1.5, True],
+)
+def test_invalid_max_retries_is_rejected(max_retries):
+    adapter = MockGraphAdapter()
+
+    with pytest.raises(ValueError, match="max_retries"):
+        load_graph_mapping(
+            get_mapping(),
+            adapter,
+            max_retries=max_retries,
+        )
+
+    assert adapter.events == []
+
+
+@pytest.mark.parametrize(
+    "retry_delay",
+    [-0.1, float("inf"), float("nan")],
+)
+def test_invalid_retry_delay_is_rejected(retry_delay):
+    adapter = MockGraphAdapter()
+
+    with pytest.raises(ValueError, match="retry_delay"):
+        load_graph_mapping(
+            get_mapping(),
+            adapter,
+            retry_delay=retry_delay,
         )
 
     assert adapter.events == []

@@ -1,7 +1,7 @@
 """Tests for the circular-flow detectors (time-ordered cycles, value retention, max-flow round trip)."""
-
 import networkx as nx
-from fraudgraph.analytics import cycles
+
+from fraudgraph.analytics import communities, cycles
 
 
 def _ring(n=5, amount=1000.0, decay=0.97, t0=0):
@@ -34,3 +34,11 @@ def test_round_trip_flow_equals_ring_bottleneck():
     d = _ring(amount=1000)
     bottleneck = min(w for *_, w in d.edges(data="weight"))
     assert abs(cycles.round_trip_flow(d, "a0") - bottleneck) < 1e-6
+
+
+def test_planted_rings_are_found(graphs):
+    g, u, d = graphs
+    part = communities.louvain(u)
+    found = cycles.all_cycles(d, part)
+    rings = {g.nodes[c["nodes"][0]].get("ring_id") for c in found}
+    assert any(isinstance(r, str) and r.startswith("RING_CIRC") for r in rings)

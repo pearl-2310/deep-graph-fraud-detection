@@ -5,10 +5,11 @@ Run:  uvicorn fraudgraph.api.main:app --reload      then open  http://localhost:
 from __future__ import annotations
 
 from contextlib import asynccontextmanager
+
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
-from fraudgraph.scoring import Scorer
 
+from fraudgraph.scoring import Scorer
 
 state: dict = {}
 
@@ -41,3 +42,12 @@ def score(entity_id: str):
         return state["scorer"].score_entity(entity_id)
     except KeyError:
         raise HTTPException(404, f"entity '{entity_id}' not found (only users and accounts are scored)")
+
+
+@app.post("/score/new")
+def score_new(body: NewEntity):
+    """Risk score for an entity that is not in the graph yet, from its immediate neighbourhood only."""
+    try:
+        return state["scorer"].score_new_entity(body.kind, body.neighbors)
+    except ValueError as e:
+        raise HTTPException(422, str(e))

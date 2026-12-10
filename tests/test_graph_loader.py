@@ -1,4 +1,7 @@
 ﻿
+import json
+import logging
+
 import pytest
 
 from fraudgraph.graph.mapping import (
@@ -31,7 +34,9 @@ class MockGraphAdapter:
         self.events.append(("nodes", label, len(nodes)))
 
         if label in self.fail_node_labels:
-            raise RuntimeError(f"Simulated failure for {label}")
+            raise RuntimeError(
+                f"Simulated failure for {label}"
+            )
 
         self.node_batches.append((label, tuple(nodes)))
 
@@ -43,8 +48,13 @@ class MockGraphAdapter:
             ("relationships", "relationships", len(batch))
         )
 
-        if self.relationship_attempts in self.fail_relationship_calls:
-            raise RuntimeError("Simulated relationship failure")
+        if (
+            self.relationship_attempts
+            in self.fail_relationship_calls
+        ):
+            raise RuntimeError(
+                "Simulated relationship failure"
+            )
 
         self.relationship_batches.append(batch)
 
@@ -52,6 +62,10 @@ class MockGraphAdapter:
 def get_mapping():
     return build_graph_mapping(SAMPLE_DIR)
 
+
+# ---------------------------------------------------------
+# Existing loader tests
+# ---------------------------------------------------------
 
 def test_successful_batch_loading():
     mapping = get_mapping()
@@ -137,7 +151,6 @@ def test_stop_on_first_node_failure():
 def test_transient_relationship_failure_recovers(caplog):
     mapping = get_mapping()
 
-    # The second relationship call fails once, then succeeds on retry.
     adapter = MockGraphAdapter(
         fail_relationship_calls={2}
     )
@@ -155,13 +168,17 @@ def test_transient_relationship_failure_recovers(caplog):
     assert summary.failed_relationships == 0
     assert summary.retries_attempted == 1
     assert summary.batches_failed == 0
-    assert "Retrying" in caplog.text
+
+    assert any(
+        getattr(record, "event", None)
+        == "graph_batch_retry_scheduled"
+        for record in caplog.records
+    )
 
 
 def test_permanent_relationship_failure_is_recorded():
     mapping = get_mapping()
 
-    # Calls 2, 3 and 4 represent the second batch's three attempts.
     adapter = MockGraphAdapter(
         fail_relationship_calls={2, 3, 4}
     )
@@ -220,7 +237,10 @@ def test_invalid_graph_is_rejected_before_loading():
     )
 
     with pytest.raises(ValueError, match="failed validation"):
-        load_graph_mapping(invalid_mapping, adapter)
+        load_graph_mapping(
+            invalid_mapping,
+            adapter,
+        )
 
     assert adapter.events == []
 
@@ -270,3 +290,114 @@ def test_invalid_retry_delay_is_rejected(retry_delay):
         )
 
     assert adapter.events == []
+
+
+# ---------------------------------------------------------
+# Execution report and structured logging tests
+# ---------------------------------------------------------
+
+def test_execution_summary_contains_timing_and_counts():
+    adapter = MockGraphAdapter()
+
+    summary = load_graph_mapping(
+        get_mapping(),
+        adapter,
+        batch_size=2000,
+        retry_delay=0,
+    )
+
+    data = summary.to_dict()
+
+    assert summary.successful
+    assert data["status"] == "PASS"
+
+    assert data["summary"]["total_loaded"] == 11718
+    assert data["summary"]["total_failed"] == 0
+    assert data["summary"]["total_skipped"] == 0
+
+    assert data["nodes"]["loaded"] == 3760
+    assert data["relationships"]["loaded"] == 7958
+
+    assert data["timing"]["started_at"]
+    assert data["timing"]["finished_at"]
+    assert data["timing"]["duration_seconds"] >= 0
+
+
+def test_execution_summary_json_export(tmp_path):
+    summary = load_graph_mapping(
+        get_mapping(),
+        MockGraphAdapter(),
+        batch_size=5000,
+        retry_delay=0,
+    )
+
+    output_path = (
+        tmp_path / "reports" / "loader_report.json"
+    )
+
+    saved_path = summary.write_json(output_path)
+
+    assert saved_path.is_file()
+
+    report = json.loads(
+        saved_path.read_text(encoding="utf-8")
+    )
+
+    assert report["status"] == "PASS"
+    assert report["summary"]["total_loaded"] == 11718
+    assert report["nodes"]["total"] == 3760
+    assert report["relationships"]["total"] == 7958
+    assert report["failures"] == []
+
+
+def test_structured_batch_logging(caplog):
+    caplog.set_level(
+        logging.INFO,
+        logger="fraudgraph.graph.loader",
+    )
+
+    summary = load_graph_mapping(
+        get_mapping(),
+        MockGraphAdapter(),
+        batch_size=5000,
+        retry_delay=0,
+    )
+
+    events = {
+        getattr(record, "event", None)
+        for record in caplog.records
+    }
+
+    assert summary.successful
+    assert "graph_load_started" in events
+    assert "graph_batch_started" in events
+    assert "graph_batch_succeeded" in events
+    assert "graph_load_finished" in events
+
+
+def test_retry_event_is_logged(caplog):
+    adapter = MockGraphAdapter(
+        fail_relationship_calls={1}
+    )
+
+    caplog.set_level(
+        logging.WARNING,
+        logger="fraudgraph.graph.loader",
+    )
+
+    summary = load_graph_mapping(
+        get_mapping(),
+        adapter,
+        batch_size=5000,
+        max_retries=2,
+        retry_delay=0,
+    )
+
+    events = {
+        getattr(record, "event", None)
+        for record in caplog.records
+    }
+
+    assert summary.successful
+    assert summary.retries_attempted == 1
+    assert "graph_batch_retry_scheduled" in events

@@ -1,9 +1,13 @@
 ﻿
+import json
 import logging
 import time
-from dataclasses import dataclass
+
+from dataclasses import asdict, dataclass
+from datetime import datetime, timezone
 from math import isfinite
 from numbers import Real
+from pathlib import Path
 from typing import Callable, Protocol, Sequence
 
 from fraudgraph.graph.mapping import (
@@ -18,11 +22,7 @@ logger = logging.getLogger(__name__)
 
 
 class GraphAdapter(Protocol):
-    """
-    Interface for database-specific graph adapters.
-
-    Implementations must provide atomic and idempotent batch writes.
-    """
+    """Interface for database-specific graph adapters."""
 
     def write_nodes(
         self,
@@ -71,6 +71,10 @@ class LoadSummary:
     failures: tuple[BatchFailure, ...]
     stopped_early: bool
 
+    started_at: str
+    finished_at: str
+    duration_seconds: float
+
     @property
     def successful(self) -> bool:
         return (
@@ -79,6 +83,10 @@ class LoadSummary:
             and self.skipped_nodes == 0
             and self.skipped_relationships == 0
         )
+
+    @property
+    def status(self) -> str:
+        return "PASS" if self.successful else "FAIL"
 
     @property
     def total_loaded(self) -> int:
@@ -91,6 +99,66 @@ class LoadSummary:
     @property
     def total_skipped(self) -> int:
         return self.skipped_nodes + self.skipped_relationships
+
+    def to_dict(self) -> dict:
+        """Convert the execution summary into JSON-compatible data."""
+
+        return {
+            "status": self.status,
+            "timing": {
+                "started_at": self.started_at,
+                "finished_at": self.finished_at,
+                "duration_seconds": round(
+                    self.duration_seconds, 6
+                ),
+            },
+            "summary": {
+                "successful": self.successful,
+                "total_loaded": self.total_loaded,
+                "total_failed": self.total_failed,
+                "total_skipped": self.total_skipped,
+            },
+            "nodes": {
+                "total": self.total_nodes,
+                "loaded": self.loaded_nodes,
+                "failed": self.failed_nodes,
+                "skipped": self.skipped_nodes,
+            },
+            "relationships": {
+                "total": self.total_relationships,
+                "loaded": self.loaded_relationships,
+                "failed": self.failed_relationships,
+                "skipped": self.skipped_relationships,
+            },
+            "batches": {
+                "attempted": self.batches_attempted,
+                "succeeded": self.batches_succeeded,
+                "failed": self.batches_failed,
+                "retries_attempted": self.retries_attempted,
+            },
+            "stopped_early": self.stopped_early,
+            "failures": [
+                asdict(failure)
+                for failure in self.failures
+            ],
+        }
+
+    def write_json(self, output_path: str | Path) -> Path:
+        """Write the execution summary to a JSON file."""
+
+        path = Path(output_path)
+        path.parent.mkdir(parents=True, exist_ok=True)
+
+        path.write_text(
+            json.dumps(
+                self.to_dict(),
+                indent=2,
+                ensure_ascii=False,
+            ) + "\n",
+            encoding="utf-8",
+        )
+
+        return path
 
 
 def _write_with_retries(
@@ -107,23 +175,41 @@ def _write_with_retries(
     total_attempts = max_retries + 1
 
     for attempt in range(1, total_attempts + 1):
+
+        logger.info(
+            "graph_batch_started",
+            extra={
+                "event": "graph_batch_started",
+                "phase": phase,
+                "target": target,
+                "batch_number": batch_number,
+                "record_count": record_count,
+                "attempt": attempt,
+            },
+        )
+
         try:
             operation()
 
         except Exception as exc:
+
             if attempt < total_attempts:
+
                 delay = retry_delay * (2 ** (attempt - 1))
 
                 logger.warning(
-                    "%s batch %d for %s failed on attempt %d/%d. "
-                    "Retrying in %.2f seconds. Error: %s",
-                    phase,
-                    batch_number,
-                    target,
-                    attempt,
-                    total_attempts,
-                    delay,
-                    exc,
+                    "graph_batch_retry_scheduled",
+                    extra={
+                        "event": "graph_batch_retry_scheduled",
+                        "phase": phase,
+                        "target": target,
+                        "batch_number": batch_number,
+                        "attempt": attempt,
+                        "max_attempts": total_attempts,
+                        "retry_delay": delay,
+                        "error_type": type(exc).__name__,
+                        "error_message": str(exc),
+                    },
                 )
 
                 if delay > 0:
@@ -132,26 +218,32 @@ def _write_with_retries(
                 continue
 
             logger.error(
-                "%s batch %d for %s failed after %d attempts: %s",
-                phase,
-                batch_number,
-                target,
-                attempt,
-                exc,
+                "graph_batch_failed",
+                extra={
+                    "event": "graph_batch_failed",
+                    "phase": phase,
+                    "target": target,
+                    "batch_number": batch_number,
+                    "attempts": attempt,
+                    "record_count": record_count,
+                    "error_type": type(exc).__name__,
+                    "error_message": str(exc),
+                },
             )
 
             return attempt, exc
 
         else:
-            logger.debug(
-                "%s batch %d for %s succeeded on attempt %d/%d "
-                "with %d records",
-                phase,
-                batch_number,
-                target,
-                attempt,
-                total_attempts,
-                record_count,
+            logger.info(
+                "graph_batch_succeeded",
+                extra={
+                    "event": "graph_batch_succeeded",
+                    "phase": phase,
+                    "target": target,
+                    "batch_number": batch_number,
+                    "attempt": attempt,
+                    "record_count": record_count,
+                },
             )
 
             return attempt, None
@@ -203,7 +295,9 @@ def load_graph_mapping(
         or not isfinite(float(retry_delay))
         or retry_delay < 0
     ):
-        raise ValueError("retry_delay must be a finite non-negative number")
+        raise ValueError(
+            "retry_delay must be a finite non-negative number"
+        )
 
     validation = validate_graph_mapping(mapping)
 
@@ -212,6 +306,11 @@ def load_graph_mapping(
         raise ValueError(
             f"Graph mapping failed validation: {details}"
         )
+
+    started_at = datetime.now(timezone.utc).isoformat()
+    start_clock = time.perf_counter()
+
+    retry_delay = float(retry_delay)
 
     total_nodes = sum(
         len(records)
@@ -236,11 +335,14 @@ def load_graph_mapping(
     batch_number = 0
 
     logger.info(
-        "Graph loading started: %d nodes, %d relationships, "
-        "batch size %d",
-        total_nodes,
-        total_relationships,
-        batch_size,
+        "graph_load_started",
+        extra={
+            "event": "graph_load_started",
+            "total_nodes": total_nodes,
+            "total_relationships": total_relationships,
+            "batch_size": batch_size,
+            "max_retries": max_retries,
+        },
     )
 
     # Phase 1: Load nodes.
@@ -250,6 +352,7 @@ def load_graph_mapping(
             break
 
         for start in range(0, len(records), batch_size):
+
             batch = records[start:start + batch_size]
 
             batch_number += 1
@@ -258,17 +361,18 @@ def load_graph_mapping(
             attempts, error = _write_with_retries(
                 operation=lambda label=label, batch=batch:
                     adapter.write_nodes(label, batch),
-                phase="Node",
+                phase="nodes",
                 target=label,
                 batch_number=batch_number,
                 record_count=len(batch),
                 max_retries=max_retries,
-                retry_delay=float(retry_delay),
+                retry_delay=retry_delay,
             )
 
             retries_attempted += attempts - 1
 
             if error is not None:
+
                 failed_nodes += len(batch)
                 batches_failed += 1
 
@@ -292,7 +396,7 @@ def load_graph_mapping(
                 loaded_nodes += len(batch)
                 batches_succeeded += 1
 
-    # Phase 2: Relationships are loaded only after all nodes succeed.
+    # Phase 2: Load relationships only if every node batch succeeded.
     if not stopped_early and failed_nodes == 0:
 
         for start in range(
@@ -300,6 +404,7 @@ def load_graph_mapping(
             total_relationships,
             batch_size,
         ):
+
             batch = mapping.relationships[
                 start:start + batch_size
             ]
@@ -310,17 +415,18 @@ def load_graph_mapping(
             attempts, error = _write_with_retries(
                 operation=lambda batch=batch:
                     adapter.write_relationships(batch),
-                phase="Relationship",
+                phase="relationships",
                 target="relationships",
                 batch_number=batch_number,
                 record_count=len(batch),
                 max_retries=max_retries,
-                retry_delay=float(retry_delay),
+                retry_delay=retry_delay,
             )
 
             retries_attempted += attempts - 1
 
             if error is not None:
+
                 failed_relationships += len(batch)
                 batches_failed += 1
 
@@ -354,6 +460,9 @@ def load_graph_mapping(
         - failed_relationships
     )
 
+    finished_at = datetime.now(timezone.utc).isoformat()
+    duration_seconds = time.perf_counter() - start_clock
+
     summary = LoadSummary(
         total_nodes=total_nodes,
         loaded_nodes=loaded_nodes,
@@ -369,16 +478,23 @@ def load_graph_mapping(
         retries_attempted=retries_attempted,
         failures=tuple(failures),
         stopped_early=stopped_early,
+        started_at=started_at,
+        finished_at=finished_at,
+        duration_seconds=duration_seconds,
     )
 
     logger.info(
-        "Graph loading finished: status=%s, loaded=%d, failed=%d, "
-        "skipped=%d, retries=%d",
-        "PASS" if summary.successful else "FAIL",
-        summary.total_loaded,
-        summary.total_failed,
-        summary.total_skipped,
-        summary.retries_attempted,
+        "graph_load_finished",
+        extra={
+            "event": "graph_load_finished",
+            "status": summary.status,
+            "total_loaded": summary.total_loaded,
+            "total_failed": summary.total_failed,
+            "total_skipped": summary.total_skipped,
+            "retries_attempted": summary.retries_attempted,
+            "batches_attempted": summary.batches_attempted,
+            "duration_seconds": round(duration_seconds, 6),
+        },
     )
 
     return summary

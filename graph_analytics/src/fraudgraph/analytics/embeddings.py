@@ -5,6 +5,7 @@ import random
 from collections import defaultdict
 import networkx as nx
 import numpy as np
+import pandas as pd
 import scipy.sparse as sp
 from scipy.sparse.linalg import svds
 from fraudgraph.config import settings
@@ -58,3 +59,22 @@ def _ppmi_svd(walks: list[list[str]], nodes: list[str], dim: int, window: int) -
     k = min(dim, len(nodes) - 2)
     uu, s, _ = svds(ppmi, k=k, random_state=settings.seed)
     return uu * np.sqrt(s)
+
+
+def node2vec(u: nx.Graph, dim: int | None = None, num_walks: int = 10, walk_len: int = 30,
+             p: float = 1.0, q: float = 0.5, window: int = 5, seed: int | None = None) -> pd.DataFrame:
+    """Return a DataFrame (index = node id, columns emb_0..emb_{dim-1}). q<1 favours exploring outward (structural roles)."""
+    dim = dim or settings.embedding_dim
+    seed = settings.seed if seed is None else seed
+    nodes = list(u.nodes)
+    walks = _walks(u, num_walks, walk_len, p, q, seed)
+    try:
+        from gensim.models import Word2Vec
+
+        m = Word2Vec(walks, vector_size=dim, window=window, min_count=0, sg=1, workers=4, epochs=5, seed=seed)
+        mat = np.vstack([m.wv[n] for n in nodes])
+    except ImportError:
+        mat = _ppmi_svd(walks, nodes, dim, window)
+        if mat.shape[1] < dim:  # tiny graphs
+            mat = np.hstack([mat, np.zeros((mat.shape[0], dim - mat.shape[1]))])
+    return pd.DataFrame(mat, index=nodes, columns=[f"emb_{i}" for i in range(mat.shape[1])])

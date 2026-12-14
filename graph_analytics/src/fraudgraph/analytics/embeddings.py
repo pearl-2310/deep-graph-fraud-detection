@@ -3,11 +3,13 @@ from __future__ import annotations
 
 import random
 from collections import defaultdict
+
 import networkx as nx
 import numpy as np
 import pandas as pd
 import scipy.sparse as sp
 from scipy.sparse.linalg import svds
+
 from fraudgraph.config import settings
 
 
@@ -78,3 +80,17 @@ def node2vec(u: nx.Graph, dim: int | None = None, num_walks: int = 10, walk_len:
         if mat.shape[1] < dim:  # tiny graphs
             mat = np.hstack([mat, np.zeros((mat.shape[0], dim - mat.shape[1]))])
     return pd.DataFrame(mat, index=nodes, columns=[f"emb_{i}" for i in range(mat.shape[1])])
+
+
+def embedding_sanity(emb: pd.DataFrame, u: nx.Graph, n_pairs: int = 2000) -> dict:
+    """Validation (mid-project review item): linked nodes should be closer than random pairs."""
+    rng = np.random.default_rng(settings.seed)
+    z = emb.div(np.linalg.norm(emb.values, axis=1) + 1e-12, axis=0)
+    edges = list(u.edges())
+    pick = rng.choice(len(edges), min(n_pairs, len(edges)), replace=False)
+    linked = np.mean([float(z.loc[edges[i][0]] @ z.loc[edges[i][1]]) for i in pick])
+    nodes = list(emb.index)
+    rand = np.mean([float(z.loc[nodes[a]] @ z.loc[nodes[b]])
+                    for a, b in rng.integers(0, len(nodes), (n_pairs, 2)) if a != b])
+    return {"mean_cosine_linked": float(linked), "mean_cosine_random": float(rand),
+            "passes": bool(linked > rand + 0.05)}

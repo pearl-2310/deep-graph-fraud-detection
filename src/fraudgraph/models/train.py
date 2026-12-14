@@ -16,3 +16,9 @@ def make_classifier(scale_pos_weight: float = 1.0):
 
         return "sklearn-hgb", HistGradientBoostingClassifier(max_iter=300, learning_rate=0.08, max_depth=5,
                                                             class_weight="balanced", random_state=settings.seed)
+
+
+def ring_type(ring_id: str) -> str:
+    """'RING_CIRC_3' -> 'CIRC'. On real data replace with your own typology / case-id grouping."""
+    parts = str(ring_id).split("_")
+    return parts[1] if len(parts) > 2 else "OTHER"

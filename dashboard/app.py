@@ -1,5 +1,3 @@
-
-from pathlib import Path
 import json
 import pickle
 
@@ -18,12 +16,12 @@ from fraudgraph.reporting.taxonomy import TYPES, classify
 
 st.set_page_config(
     page_title="FraudGraph Investigator Dashboard",
-    page_icon="🔍",
+    page_icon="FG",
     layout="wide",
 )
 
-st.title("🔍 Syndicated Fraud Detection")
-st.caption("Deep Graph Network Analytics — Investigator Dashboard")
+st.title("Syndicated Fraud Detection")
+st.caption("Deep Graph Network Analytics - Investigator Dashboard")
 
 
 # --------------------------------------------------
@@ -87,6 +85,31 @@ except Exception as error:
 # PREPARE DATA
 # --------------------------------------------------
 
+required_columns = {
+    "scores": {"id", "risk"},
+    "features": {"id"},
+    "communities": {"id", "community"},
+    "community_table": {"community"},
+    "ranking": {"id"},
+}
+
+for table_name, required in required_columns.items():
+    table = {
+        "scores": scores,
+        "features": features,
+        "communities": communities,
+        "community_table": community_table,
+        "ranking": ranking,
+    }[table_name]
+
+    missing = required.difference(table.columns)
+    if missing:
+        st.error(
+            f"{table_name}.csv is missing required columns: "
+            f"{', '.join(sorted(missing))}"
+        )
+        st.stop()
+
 scores = scores.set_index("id")
 features = features.set_index("id")
 communities = communities.set_index("id")
@@ -98,8 +121,14 @@ entity_data = entity_data.join(ranking, how="left")
 
 entity_data["kind"] = [
     graph.nodes[node].get("kind", "unknown")
+    if node in graph
+    else "unknown"
     for node in entity_data.index
 ]
+
+entity_data["risk"] = pd.to_numeric(
+    entity_data["risk"], errors="coerce"
+)
 
 
 # --------------------------------------------------
@@ -141,6 +170,42 @@ if page == "Overview":
 
     st.divider()
 
+    # Interactive investigation filters
+    st.subheader("Filter Entities")
+
+    filter_col1, filter_col2 = st.columns(2)
+
+    with filter_col1:
+        risk_range = st.slider(
+            "Risk score range",
+            min_value=0.0,
+            max_value=1.0,
+            value=(0.0, 1.0),
+            step=0.01,
+        )
+
+    available_kinds = sorted(
+        entity_data["kind"].dropna().unique().tolist()
+    )
+
+    with filter_col2:
+        selected_kinds = st.multiselect(
+            "Entity type",
+            options=available_kinds,
+            default=available_kinds,
+        )
+
+    filtered_data = entity_data[
+        entity_data["risk"].between(
+            risk_range[0],
+            risk_range[1],
+            inclusive="both",
+        )
+        & entity_data["kind"].isin(selected_kinds)
+    ].copy()
+
+    st.metric("Entities Matching Filters", f"{len(filtered_data):,}")
+
     left, right = st.columns(2)
 
     with left:
@@ -149,7 +214,7 @@ if page == "Overview":
         fig = go.Figure(
             data=[
                 go.Histogram(
-                    x=scores["risk"],
+                    x=filtered_data["risk"].dropna(),
                     nbinsx=30,
                     name="Risk scores",
                 )
@@ -167,34 +232,60 @@ if page == "Overview":
     with right:
         st.subheader("Entity Types")
 
-        kind_counts = entity_data["kind"].value_counts()
+        kind_counts = filtered_data["kind"].value_counts()
 
-        fig = go.Figure(
-            data=[
-                go.Pie(
-                    labels=kind_counts.index,
-                    values=kind_counts.values,
-                    hole=0.45,
-                )
-            ]
+        if not kind_counts.empty:
+            fig = go.Figure(
+                data=[
+                    go.Pie(
+                        labels=kind_counts.index,
+                        values=kind_counts.values,
+                        hole=0.45,
+                    )
+                ]
+            )
+
+            fig.update_layout(template="plotly_white")
+            st.plotly_chart(fig, use_container_width=True)
+        else:
+            st.info("No entities match the selected filters.")
+
+    st.subheader("Highest-Risk Matching Entities")
+
+    display_columns = [
+        column
+        for column in [
+            "kind",
+            "risk",
+            "community",
+            "degree",
+            "betweenness",
+        ]
+        if column in filtered_data.columns
+    ]
+
+    if not filtered_data.empty:
+        top_entities = filtered_data.sort_values(
+            "risk",
+            ascending=False,
+        ).head(10)
+
+        st.dataframe(
+            top_entities[display_columns],
+            use_container_width=True,
         )
 
-        fig.update_layout(template="plotly_white")
+        st.subheader("All Matching Entities")
 
-        st.plotly_chart(fig, use_container_width=True)
-
-    st.subheader("Highest-Risk Entities")
-
-    top_entities = entity_data.sort_values(
-        "risk", ascending=False
-    ).head(10)
-
-    st.dataframe(
-        top_entities[
-            ["kind", "risk", "community", "degree", "betweenness"]
-        ],
-        use_container_width=True,
-    )
+        st.dataframe(
+            filtered_data.sort_values(
+                "risk",
+                ascending=False,
+            )[display_columns],
+            use_container_width=True,
+        )
+    else:
+        st.info("No entities match the selected filters.")
 
     st.caption(
         "Risk scores are model outputs from the generated synthetic dataset. "
@@ -227,20 +318,26 @@ elif page == "Entity Investigation":
 
             col1.metric("Entity ID", entity_id)
             col2.metric("Risk Score", f"{entity['risk']:.4f}")
-            col3.metric("Entity Type", entity["kind"].upper())
+            col3.metric("Entity Type", str(entity["kind"]).upper())
 
             st.subheader("Entity Details")
 
+            detail_columns = {
+                "Community": "community",
+                "Degree": "degree",
+                "Betweenness": "betweenness",
+                "Clustering Coefficient": "clustering",
+                "Community Size": "comm_size",
+                "Device Sharing": "max_device_share",
+                "IP Sharing": "max_ip_share",
+                "Cycle Count": "n_cycles",
+                "Round Trip Ratio": "round_trip_ratio",
+            }
+
             details = {
-                "Community": entity["community"],
-                "Degree": entity["degree"],
-                "Betweenness": entity["betweenness"],
-                "Clustering Coefficient": entity["clustering"],
-                "Community Size": entity["comm_size"],
-                "Device Sharing": entity["max_device_share"],
-                "IP Sharing": entity["max_ip_share"],
-                "Cycle Count": entity["n_cycles"],
-                "Round Trip Ratio": entity["round_trip_ratio"],
+                label: entity[column]
+                for label, column in detail_columns.items()
+                if column in entity.index
             }
 
             st.json(details)
@@ -248,14 +345,15 @@ elif page == "Entity Investigation":
             st.subheader("Connected Neighbors")
 
             neighbors = list(graph.neighbors(entity_id))
-
             neighbor_records = []
 
             for neighbor in neighbors:
                 neighbor_records.append(
                     {
                         "Entity ID": neighbor,
-                        "Type": graph.nodes[neighbor].get("kind", "unknown"),
+                        "Type": graph.nodes[neighbor].get(
+                            "kind", "unknown"
+                        ),
                         "Risk Score": (
                             float(scores.loc[neighbor, "risk"])
                             if neighbor in scores.index
@@ -264,10 +362,20 @@ elif page == "Entity Investigation":
                     }
                 )
 
-            st.dataframe(
-                pd.DataFrame(neighbor_records),
-                use_container_width=True,
-            )
+            if neighbor_records:
+                neighbor_table = pd.DataFrame(neighbor_records)
+                neighbor_table = neighbor_table.sort_values(
+                    "Risk Score",
+                    ascending=False,
+                    na_position="last",
+                )
+
+                st.dataframe(
+                    neighbor_table,
+                    use_container_width=True,
+                )
+            else:
+                st.info("No connected neighbors were found.")
 
 
 # --------------------------------------------------
@@ -292,8 +400,7 @@ elif page == "Community Explorer":
     ].index.tolist()
 
     member_set = set(members)
-
-    selected_graph = graph.subgraph(member_set).copy()
+    full_community_graph = graph.subgraph(member_set).copy()
 
     community_info = community_table[
         community_table["community"] == selected_community
@@ -306,22 +413,50 @@ elif page == "Community Explorer":
         col1, col2, col3, col4 = st.columns(4)
 
         col1.metric("Nodes", len(members))
-        col2.metric("Edges", selected_graph.number_of_edges())
+        col2.metric("Edges", full_community_graph.number_of_edges())
         col3.metric("Accounts", int(info["n_accounts"]))
         col4.metric("Fraud Rate", f"{info['fraud_rate']:.2%}")
 
     st.subheader("Community Network")
 
-    max_nodes = 100
+    max_nodes = st.slider(
+        "Maximum nodes to display",
+        min_value=25,
+        max_value=200,
+        value=100,
+        step=25,
+    )
 
     if len(members) > max_nodes:
-        st.warning(
-            f"This community has {len(members)} nodes. "
-            f"The visualization displays a sample of up to {max_nodes} nodes."
+        st.info(
+            f"This community contains {len(members)} members. "
+            f"The graph below displays up to {max_nodes} members, "
+            "prioritizing entities with the highest available risk scores."
         )
 
-        selected_members = members[:max_nodes]
-        selected_graph = graph.subgraph(selected_members).copy()
+        member_risks = (
+            entity_data[entity_data.index.isin(members)]["risk"]
+            .dropna()
+            .sort_values(ascending=False)
+        )
+
+        priority_members = member_risks.head(max_nodes).index.tolist()
+
+        if len(priority_members) < max_nodes:
+            remaining_members = [
+                member
+                for member in members
+                if member not in set(priority_members)
+            ]
+            priority_members.extend(
+                remaining_members[: max_nodes - len(priority_members)]
+            )
+
+        selected_members = priority_members
+    else:
+        selected_members = members
+
+    selected_graph = graph.subgraph(selected_members).copy()
 
     if selected_graph.number_of_nodes() > 0:
 
@@ -367,14 +502,20 @@ elif page == "Community Explorer":
             risk = (
                 float(scores.loc[node, "risk"])
                 if node in scores.index
-                else 0.0
+                else None
+            )
+
+            risk_label = (
+                f"{risk:.4f}" if risk is not None else "Not scored"
             )
 
             node_text.append(
-                f"ID: {node}<br>Type: {kind}<br>Risk: {risk:.4f}"
+                f"ID: {node}<br>Type: {kind}<br>Risk: {risk_label}"
             )
 
-            node_colors.append(risk)
+            node_colors.append(
+                risk if risk is not None else 0.0
+            )
 
         node_trace = go.Scatter(
             x=node_x,
@@ -386,15 +527,15 @@ elif page == "Community Explorer":
                 size=10,
                 color=node_colors,
                 colorscale="YlOrRd",
+                cmin=0,
+                cmax=1,
                 colorbar=dict(title="Risk Score"),
                 showscale=True,
                 line=dict(width=0.5, color="white"),
             ),
         )
 
-        fig = go.Figure(
-            data=[edge_trace, node_trace]
-        )
+        fig = go.Figure(data=[edge_trace, node_trace])
 
         fig.update_layout(
             template="plotly_white",
@@ -407,16 +548,23 @@ elif page == "Community Explorer":
 
         st.plotly_chart(fig, use_container_width=True)
 
+    else:
+        st.info("No graph nodes are available for this community.")
+
     st.subheader("Community Members")
 
     member_table = entity_data[
         entity_data.index.isin(members)
     ].sort_values("risk", ascending=False)
 
+    member_columns = [
+        column
+        for column in ["kind", "risk", "degree", "betweenness"]
+        if column in member_table.columns
+    ]
+
     st.dataframe(
-        member_table[
-            ["kind", "risk", "degree", "betweenness"]
-        ],
+        member_table[member_columns],
         use_container_width=True,
     )
 
@@ -464,13 +612,10 @@ elif page == "Fraud Taxonomy":
         name, description = TYPES[classification]
 
         st.subheader("Classification Result")
-
         st.metric("Detected Pattern", name)
-
         st.write(description)
 
         st.subheader("Supporting Graph Statistics")
-
         st.json(statistics)
 
     except ValueError as error:

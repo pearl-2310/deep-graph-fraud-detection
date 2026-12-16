@@ -1,4 +1,11 @@
+"""Week 2 (optional, needs `torch` + `torch_geometric`): unsupervised GraphSAGE embeddings.
 
+GraphSAGE is *inductive*: it learns an aggregation function rather than a lookup table, so new nodes can be
+embedded from their neighbourhood without retraining - the property that makes real-time scoring possible.
+
+NOTE: written against the PyG 2.x API; not exercised in the sandbox this repo was scaffolded in (no torch there),
+so run `python -m fraudgraph.analytics.graphsage` once on your machine and check the loss decreases.
+"""
 from __future__ import annotations
 
 import networkx as nx

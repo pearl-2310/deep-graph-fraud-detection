@@ -1,0 +1,718 @@
+{
+    "report_version": "1.0",
+    "generated_at_utc": "2026-12-16T16:36:30.946242+00:00",
+    "report_title": "Syndicated Fraud Taxonomy Report",
+    "methodology": {
+        "classification_method": "Heuristic graph-based rules",
+        "risk_threshold": "Project configured threshold",
+        "minimum_cluster_size": 3,
+        "limitations": "Results are based on synthetic project data and heuristic graph patterns. They are investigation signals, not proof of real-world fraud."
+    },
+    "summary": {
+        "total_clusters": 14,
+        "total_classified_clusters": 6,
+        "unclassified_clusters": 8,
+        "typology_counts": {
+            "CIRCULAR_RING": 6,
+            "MULE_HUB": 0,
+            "SYNTHETIC_CLUSTER": 0,
+            "UNCLASSIFIED": 8
+        }
+    },
+    "typologies": {
+        "CIRCULAR_RING": {
+            "name": "Circular laundering ring",
+            "description": "A loop of accounts that pass funds around in time order with little value lost per hop (layering / round-tripping). Sparse internal transfers (~1 per account), high cycle coverage, round-trip max-flow close to 100% of outflow, often shared device/IP across owners.",
+            "cluster_count": 6,
+            "detection_criteria": {
+                "indicators": [
+                    "High cycle coverage among cluster accounts",
+                    "Low internal transfers per account",
+                    "Time-ordered circular transaction paths"
+                ],
+                "heuristic": "Cycle coverage >= 0.60 and internal transfers per account < 2.5."
+            }
+        },
+        "MULE_HUB": {
+            "name": "Hub-and-spoke mule network",
+            "description": "One collection account receives many small payments from outside accounts (victims), fans the money out to a set of mule accounts, which forward them to a collector. Signature: extreme in-degree at the hub, fan-out then fan-in, partial shared infrastructure.",
+            "cluster_count": 0,
+            "detection_criteria": {
+                "indicators": [
+                    "High internal incoming transaction degree at a hub",
+                    "High internal outgoing transaction degree at the hub",
+                    "Fan-in and fan-out transaction structure"
+                ],
+                "heuristic": "Maximum internal in-degree >= 8 and the same hub's internal out-degree >= 4."
+            }
+        },
+        "SYNTHETIC_CLUSTER": {
+            "name": "Synthetic-identity cluster",
+            "description": "Many 'users' sharing one device and IP, with dense mutual transfers that fabricate transaction history (bust-out preparation). Signature: high device/IP sharing, dense internal transfers (>2.5 per account).",
+            "cluster_count": 0,
+            "detection_criteria": {
+                "indicators": [
+                    "At least six users in the cluster",
+                    "Multiple users sharing a device",
+                    "Potential coordinated identity activity"
+                ],
+                "heuristic": "At least six users and maximum shared-device count >= 5."
+            }
+        },
+        "UNCLASSIFIED": {
+            "name": "Unclassified suspicious cluster",
+            "description": "Flagged by the model but matches no known signature - triage manually.",
+            "cluster_count": 8,
+            "detection_criteria": {
+                "indicators": [
+                    "Cluster passed the configured risk threshold",
+                    "No existing typology rule matched the cluster",
+                    "Requires manual investigator review"
+                ],
+                "heuristic": "None of the defined circular-ring, mule-hub, or synthetic-cluster rules matched."
+            }
+        }
+    },
+    "clusters": [
+        {
+            "cluster_id": "C000",
+            "classification": "UNCLASSIFIED",
+            "classification_name": "Unclassified suspicious cluster",
+            "description": "Flagged by the model but matches no known signature - triage manually.",
+            "member_entities": [
+                "A02078",
+                "A02079",
+                "A02080",
+                "A02081",
+                "A02082",
+                "A02083",
+                "A02084",
+                "A02085",
+                "A02086",
+                "A02087",
+                "A02088",
+                "U01613",
+                "U01614",
+                "U01615",
+                "U01616",
+                "U01617",
+                "U01618",
+                "U01619",
+                "U01620",
+                "U01621",
+                "U01622",
+                "U01623"
+            ],
+            "mean_risk": 0.9999682068181819,
+            "evidence": {
+                "member_count": 22,
+                "mean_risk": 0.9999682068181819,
+                "user_count": 11,
+                "account_count": 11,
+                "internal_transfers_per_account": 3.64,
+                "cycle_coverage": 0.73,
+                "maximum_internal_in_degree": 5,
+                "maximum_shared_device_count": 0,
+                "hub_account": null
+            },
+            "detection_criteria": {
+                "indicators": [
+                    "Cluster passed the configured risk threshold",
+                    "No existing typology rule matched the cluster",
+                    "Requires manual investigator review"
+                ],
+                "heuristic": "None of the defined circular-ring, mule-hub, or synthetic-cluster rules matched."
+            }
+        },
+        {
+            "cluster_id": "C001",
+            "classification": "UNCLASSIFIED",
+            "classification_name": "Unclassified suspicious cluster",
+            "description": "Flagged by the model but matches no known signature - triage manually.",
+            "member_entities": [
+                "A02050",
+                "A02051",
+                "A02052",
+                "A02053",
+                "A02054",
+                "A02055",
+                "A02056",
+                "A02057",
+                "A02058",
+                "A02059",
+                "U01585",
+                "U01586",
+                "U01587",
+                "U01588",
+                "U01589",
+                "U01590",
+                "U01591",
+                "U01592",
+                "U01593",
+                "U01594"
+            ],
+            "mean_risk": 0.9999281175,
+            "evidence": {
+                "member_count": 20,
+                "mean_risk": 0.9999281175,
+                "user_count": 10,
+                "account_count": 10,
+                "internal_transfers_per_account": 3.3,
+                "cycle_coverage": 0.6,
+                "maximum_internal_in_degree": 7,
+                "maximum_shared_device_count": 0,
+                "hub_account": null
+            },
+            "detection_criteria": {
+                "indicators": [
+                    "Cluster passed the configured risk threshold",
+                    "No existing typology rule matched the cluster",
+                    "Requires manual investigator review"
+                ],
+                "heuristic": "None of the defined circular-ring, mule-hub, or synthetic-cluster rules matched."
+            }
+        },
+        {
+            "cluster_id": "C002",
+            "classification": "UNCLASSIFIED",
+            "classification_name": "Unclassified suspicious cluster",
+            "description": "Flagged by the model but matches no known signature - triage manually.",
+            "member_entities": [
+                "A02069",
+                "A02070",
+                "A02071",
+                "A02072",
+                "A02073",
+                "A02074",
+                "A02075",
+                "A02076",
+                "A02077",
+                "U01604",
+                "U01605",
+                "U01606",
+                "U01607",
+                "U01608",
+                "U01609",
+                "U01610",
+                "U01611",
+                "U01612"
+            ],
+            "mean_risk": 0.9999180911111112,
+            "evidence": {
+                "member_count": 18,
+                "mean_risk": 0.9999180911111112,
+                "user_count": 9,
+                "account_count": 9,
+                "internal_transfers_per_account": 3.11,
+                "cycle_coverage": 1.0,
+                "maximum_internal_in_degree": 7,
+                "maximum_shared_device_count": 0,
+                "hub_account": null
+            },
+            "detection_criteria": {
+                "indicators": [
+                    "Cluster passed the configured risk threshold",
+                    "No existing typology rule matched the cluster",
+                    "Requires manual investigator review"
+                ],
+                "heuristic": "None of the defined circular-ring, mule-hub, or synthetic-cluster rules matched."
+            }
+        },
+        {
+            "cluster_id": "C003",
+            "classification": "UNCLASSIFIED",
+            "classification_name": "Unclassified suspicious cluster",
+            "description": "Flagged by the model but matches no known signature - triage manually.",
+            "member_entities": [
+                "A02060",
+                "A02061",
+                "A02062",
+                "A02063",
+                "A02064",
+                "A02065",
+                "A02066",
+                "A02067",
+                "A02068",
+                "U01595",
+                "U01596",
+                "U01597",
+                "U01598",
+                "U01599",
+                "U01600",
+                "U01601",
+                "U01602",
+                "U01603"
+            ],
+            "mean_risk": 0.999880392777778,
+            "evidence": {
+                "member_count": 18,
+                "mean_risk": 0.999880392777778,
+                "user_count": 9,
+                "account_count": 9,
+                "internal_transfers_per_account": 3.11,
+                "cycle_coverage": 1.0,
+                "maximum_internal_in_degree": 4,
+                "maximum_shared_device_count": 0,
+                "hub_account": null
+            },
+            "detection_criteria": {
+                "indicators": [
+                    "Cluster passed the configured risk threshold",
+                    "No existing typology rule matched the cluster",
+                    "Requires manual investigator review"
+                ],
+                "heuristic": "None of the defined circular-ring, mule-hub, or synthetic-cluster rules matched."
+            }
+        },
+        {
+            "cluster_id": "C004",
+            "classification": "CIRCULAR_RING",
+            "classification_name": "Circular laundering ring",
+            "description": "A loop of accounts that pass funds around in time order with little value lost per hop (layering / round-tripping). Sparse internal transfers (~1 per account), high cycle coverage, round-trip max-flow close to 100% of outflow, often shared device/IP across owners.",
+            "member_entities": [
+                "A01987",
+                "A01988",
+                "A01989",
+                "A01990",
+                "A01991",
+                "A01992",
+                "U01522",
+                "U01523",
+                "U01524",
+                "U01525",
+                "U01526",
+                "U01527"
+            ],
+            "mean_risk": 0.9998672899999997,
+            "evidence": {
+                "member_count": 12,
+                "mean_risk": 0.9998672899999997,
+                "user_count": 6,
+                "account_count": 6,
+                "internal_transfers_per_account": 1.0,
+                "cycle_coverage": 1.0,
+                "maximum_internal_in_degree": 1,
+                "maximum_shared_device_count": 0,
+                "hub_account": null
+            },
+            "detection_criteria": {
+                "indicators": [
+                    "High cycle coverage among cluster accounts",
+                    "Low internal transfers per account",
+                    "Time-ordered circular transaction paths"
+                ],
+                "heuristic": "Cycle coverage >= 0.60 and internal transfers per account < 2.5."
+            }
+        },
+        {
+            "cluster_id": "C005",
+            "classification": "CIRCULAR_RING",
+            "classification_name": "Circular laundering ring",
+            "description": "A loop of accounts that pass funds around in time order with little value lost per hop (layering / round-tripping). Sparse internal transfers (~1 per account), high cycle coverage, round-trip max-flow close to 100% of outflow, often shared device/IP across owners.",
+            "member_entities": [
+                "A01979",
+                "A01980",
+                "A01981",
+                "A01982",
+                "A01983",
+                "A01984",
+                "A01985",
+                "A01986",
+                "U01514",
+                "U01515",
+                "U01516",
+                "U01517",
+                "U01518",
+                "U01519",
+                "U01520",
+                "U01521"
+            ],
+            "mean_risk": 0.9997993762499999,
+            "evidence": {
+                "member_count": 16,
+                "mean_risk": 0.9997993762499999,
+                "user_count": 8,
+                "account_count": 8,
+                "internal_transfers_per_account": 1.0,
+                "cycle_coverage": 1.0,
+                "maximum_internal_in_degree": 1,
+                "maximum_shared_device_count": 0,
+                "hub_account": null
+            },
+            "detection_criteria": {
+                "indicators": [
+                    "High cycle coverage among cluster accounts",
+                    "Low internal transfers per account",
+                    "Time-ordered circular transaction paths"
+                ],
+                "heuristic": "Cycle coverage >= 0.60 and internal transfers per account < 2.5."
+            }
+        },
+        {
+            "cluster_id": "C006",
+            "classification": "CIRCULAR_RING",
+            "classification_name": "Circular laundering ring",
+            "description": "A loop of accounts that pass funds around in time order with little value lost per hop (layering / round-tripping). Sparse internal transfers (~1 per account), high cycle coverage, round-trip max-flow close to 100% of outflow, often shared device/IP across owners.",
+            "member_entities": [
+                "A01993",
+                "A01994",
+                "A01995",
+                "A01996",
+                "A01997",
+                "A01998",
+                "A01999",
+                "A02000",
+                "U01528",
+                "U01529",
+                "U01530",
+                "U01531",
+                "U01532",
+                "U01533",
+                "U01534",
+                "U01535"
+            ],
+            "mean_risk": 0.9997779893750001,
+            "evidence": {
+                "member_count": 16,
+                "mean_risk": 0.9997779893750001,
+                "user_count": 8,
+                "account_count": 8,
+                "internal_transfers_per_account": 1.0,
+                "cycle_coverage": 1.0,
+                "maximum_internal_in_degree": 1,
+                "maximum_shared_device_count": 0,
+                "hub_account": null
+            },
+            "detection_criteria": {
+                "indicators": [
+                    "High cycle coverage among cluster accounts",
+                    "Low internal transfers per account",
+                    "Time-ordered circular transaction paths"
+                ],
+                "heuristic": "Cycle coverage >= 0.60 and internal transfers per account < 2.5."
+            }
+        },
+        {
+            "cluster_id": "C007",
+            "classification": "CIRCULAR_RING",
+            "classification_name": "Circular laundering ring",
+            "description": "A loop of accounts that pass funds around in time order with little value lost per hop (layering / round-tripping). Sparse internal transfers (~1 per account), high cycle coverage, round-trip max-flow close to 100% of outflow, often shared device/IP across owners.",
+            "member_entities": [
+                "A01972",
+                "A01973",
+                "A01974",
+                "A01975",
+                "A01976",
+                "A01977",
+                "A01978",
+                "U01507",
+                "U01508",
+                "U01509",
+                "U01510",
+                "U01511",
+                "U01512",
+                "U01513"
+            ],
+            "mean_risk": 0.9996564528571428,
+            "evidence": {
+                "member_count": 14,
+                "mean_risk": 0.9996564528571428,
+                "user_count": 7,
+                "account_count": 7,
+                "internal_transfers_per_account": 1.0,
+                "cycle_coverage": 1.0,
+                "maximum_internal_in_degree": 1,
+                "maximum_shared_device_count": 0,
+                "hub_account": null
+            },
+            "detection_criteria": {
+                "indicators": [
+                    "High cycle coverage among cluster accounts",
+                    "Low internal transfers per account",
+                    "Time-ordered circular transaction paths"
+                ],
+                "heuristic": "Cycle coverage >= 0.60 and internal transfers per account < 2.5."
+            }
+        },
+        {
+            "cluster_id": "C008",
+            "classification": "CIRCULAR_RING",
+            "classification_name": "Circular laundering ring",
+            "description": "A loop of accounts that pass funds around in time order with little value lost per hop (layering / round-tripping). Sparse internal transfers (~1 per account), high cycle coverage, round-trip max-flow close to 100% of outflow, often shared device/IP across owners.",
+            "member_entities": [
+                "A02001",
+                "A02002",
+                "A02003",
+                "A02004",
+                "A02005",
+                "A02006",
+                "A02007",
+                "U01536",
+                "U01537",
+                "U01538",
+                "U01539",
+                "U01540",
+                "U01541",
+                "U01542"
+            ],
+            "mean_risk": 0.9994696378571429,
+            "evidence": {
+                "member_count": 14,
+                "mean_risk": 0.9994696378571429,
+                "user_count": 7,
+                "account_count": 7,
+                "internal_transfers_per_account": 1.0,
+                "cycle_coverage": 1.0,
+                "maximum_internal_in_degree": 1,
+                "maximum_shared_device_count": 0,
+                "hub_account": null
+            },
+            "detection_criteria": {
+                "indicators": [
+                    "High cycle coverage among cluster accounts",
+                    "Low internal transfers per account",
+                    "Time-ordered circular transaction paths"
+                ],
+                "heuristic": "Cycle coverage >= 0.60 and internal transfers per account < 2.5."
+            }
+        },
+        {
+            "cluster_id": "C009",
+            "classification": "CIRCULAR_RING",
+            "classification_name": "Circular laundering ring",
+            "description": "A loop of accounts that pass funds around in time order with little value lost per hop (layering / round-tripping). Sparse internal transfers (~1 per account), high cycle coverage, round-trip max-flow close to 100% of outflow, often shared device/IP across owners.",
+            "member_entities": [
+                "A01965",
+                "A01966",
+                "A01967",
+                "A01968",
+                "A01969",
+                "A01970",
+                "A01971",
+                "U01500",
+                "U01501",
+                "U01502",
+                "U01503",
+                "U01504",
+                "U01505",
+                "U01506"
+            ],
+            "mean_risk": 0.999369775,
+            "evidence": {
+                "member_count": 14,
+                "mean_risk": 0.999369775,
+                "user_count": 7,
+                "account_count": 7,
+                "internal_transfers_per_account": 1.0,
+                "cycle_coverage": 1.0,
+                "maximum_internal_in_degree": 1,
+                "maximum_shared_device_count": 0,
+                "hub_account": null
+            },
+            "detection_criteria": {
+                "indicators": [
+                    "High cycle coverage among cluster accounts",
+                    "Low internal transfers per account",
+                    "Time-ordered circular transaction paths"
+                ],
+                "heuristic": "Cycle coverage >= 0.60 and internal transfers per account < 2.5."
+            }
+        },
+        {
+            "cluster_id": "C010",
+            "classification": "UNCLASSIFIED",
+            "classification_name": "Unclassified suspicious cluster",
+            "description": "Flagged by the model but matches no known signature - triage manually.",
+            "member_entities": [
+                "A02008",
+                "A02009",
+                "A02010",
+                "A02011",
+                "A02012",
+                "A02013",
+                "A02014",
+                "A02015",
+                "A02016",
+                "A02017",
+                "U01543",
+                "U01544",
+                "U01545",
+                "U01546",
+                "U01547",
+                "U01548",
+                "U01549",
+                "U01550",
+                "U01551",
+                "U01552"
+            ],
+            "mean_risk": 0.999355048,
+            "evidence": {
+                "member_count": 20,
+                "mean_risk": 0.999355048,
+                "user_count": 10,
+                "account_count": 10,
+                "internal_transfers_per_account": 1.6,
+                "cycle_coverage": 0.0,
+                "maximum_internal_in_degree": 8,
+                "maximum_shared_device_count": 0,
+                "hub_account": "A02009"
+            },
+            "detection_criteria": {
+                "indicators": [
+                    "Cluster passed the configured risk threshold",
+                    "No existing typology rule matched the cluster",
+                    "Requires manual investigator review"
+                ],
+                "heuristic": "None of the defined circular-ring, mule-hub, or synthetic-cluster rules matched."
+            }
+        },
+        {
+            "cluster_id": "C011",
+            "classification": "UNCLASSIFIED",
+            "classification_name": "Unclassified suspicious cluster",
+            "description": "Flagged by the model but matches no known signature - triage manually.",
+            "member_entities": [
+                "A02018",
+                "A02019",
+                "A02020",
+                "A02021",
+                "A02022",
+                "A02023",
+                "A02024",
+                "A02025",
+                "A02026",
+                "A02027",
+                "A02028",
+                "A02029",
+                "U01553",
+                "U01554",
+                "U01555",
+                "U01556",
+                "U01557",
+                "U01558",
+                "U01559",
+                "U01560",
+                "U01561",
+                "U01562",
+                "U01563",
+                "U01564"
+            ],
+            "mean_risk": 0.9992958566666669,
+            "evidence": {
+                "member_count": 24,
+                "mean_risk": 0.9992958566666669,
+                "user_count": 12,
+                "account_count": 12,
+                "internal_transfers_per_account": 1.67,
+                "cycle_coverage": 0.0,
+                "maximum_internal_in_degree": 10,
+                "maximum_shared_device_count": 0,
+                "hub_account": "A02019"
+            },
+            "detection_criteria": {
+                "indicators": [
+                    "Cluster passed the configured risk threshold",
+                    "No existing typology rule matched the cluster",
+                    "Requires manual investigator review"
+                ],
+                "heuristic": "None of the defined circular-ring, mule-hub, or synthetic-cluster rules matched."
+            }
+        },
+        {
+            "cluster_id": "C012",
+            "classification": "UNCLASSIFIED",
+            "classification_name": "Unclassified suspicious cluster",
+            "description": "Flagged by the model but matches no known signature - triage manually.",
+            "member_entities": [
+                "A02038",
+                "A02039",
+                "A02040",
+                "A02041",
+                "A02042",
+                "A02043",
+                "A02044",
+                "A02045",
+                "A02046",
+                "A02047",
+                "A02048",
+                "A02049",
+                "U01573",
+                "U01574",
+                "U01575",
+                "U01576",
+                "U01577",
+                "U01578",
+                "U01579",
+                "U01580",
+                "U01581",
+                "U01582",
+                "U01583",
+                "U01584"
+            ],
+            "mean_risk": 0.9992619408333333,
+            "evidence": {
+                "member_count": 24,
+                "mean_risk": 0.9992619408333333,
+                "user_count": 12,
+                "account_count": 12,
+                "internal_transfers_per_account": 1.67,
+                "cycle_coverage": 0.0,
+                "maximum_internal_in_degree": 10,
+                "maximum_shared_device_count": 0,
+                "hub_account": "A02039"
+            },
+            "detection_criteria": {
+                "indicators": [
+                    "Cluster passed the configured risk threshold",
+                    "No existing typology rule matched the cluster",
+                    "Requires manual investigator review"
+                ],
+                "heuristic": "None of the defined circular-ring, mule-hub, or synthetic-cluster rules matched."
+            }
+        },
+        {
+            "cluster_id": "C013",
+            "classification": "UNCLASSIFIED",
+            "classification_name": "Unclassified suspicious cluster",
+            "description": "Flagged by the model but matches no known signature - triage manually.",
+            "member_entities": [
+                "A02030",
+                "A02031",
+                "A02032",
+                "A02033",
+                "A02034",
+                "A02035",
+                "A02036",
+                "A02037",
+                "U01565",
+                "U01566",
+                "U01567",
+                "U01568",
+                "U01569",
+                "U01570",
+                "U01571",
+                "U01572"
+            ],
+            "mean_risk": 0.999221710625,
+            "evidence": {
+                "member_count": 16,
+                "mean_risk": 0.999221710625,
+                "user_count": 8,
+                "account_count": 8,
+                "internal_transfers_per_account": 1.5,
+                "cycle_coverage": 0.25,
+                "maximum_internal_in_degree": 6,
+                "maximum_shared_device_count": 0,
+                "hub_account": null
+            },
+            "detection_criteria": {
+                "indicators": [
+                    "Cluster passed the configured risk threshold",
+                    "No existing typology rule matched the cluster",
+                    "Requires manual investigator review"
+                ],
+                "heuristic": "None of the defined circular-ring, mule-hub, or synthetic-cluster rules matched."
+            }
+        }
+    ]
+}

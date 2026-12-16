@@ -4,6 +4,7 @@ from __future__ import annotations
 import networkx as nx
 import numpy as np
 import pandas as pd
+
 from fraudgraph.config import settings
 
 
@@ -54,3 +55,10 @@ def graphsage_embeddings(u: nx.Graph, dim: int | None = None, epochs: int = 30, 
     with torch.no_grad():
         z = model(x, ei).numpy()
     return pd.DataFrame(z, index=nodes, columns=[f"emb_{i}" for i in range(z.shape[1])])
+
+
+if __name__ == "__main__":
+    from fraudgraph.data.generate import load
+    from fraudgraph.graph.build import build_property_graph, undirected_simple
+
+    print(graphsage_embeddings(undirected_simple(build_property_graph(load()))).shape)

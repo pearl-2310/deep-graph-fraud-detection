@@ -4,6 +4,12 @@ from __future__ import annotations
 
 import numpy as np
 import pandas as pd
+from sklearn.metrics import (
+    average_precision_score,
+    confusion_matrix,
+    precision_recall_fscore_support,
+    roc_auc_score,
+)
 from fraudgraph.config import settings
 
 
@@ -20,7 +26,7 @@ def make_classifier(scale_pos_weight: float = 1.0):
             scale_pos_weight=scale_pos_weight,
             eval_metric="aucpr",
             random_state=settings.seed,
-            n_jobs=4
+            n_jobs=4,
         )
     except ImportError:
         from sklearn.ensemble import HistGradientBoostingClassifier
@@ -30,7 +36,7 @@ def make_classifier(scale_pos_weight: float = 1.0):
             learning_rate=0.08,
             max_depth=5,
             class_weight="balanced",
-            random_state=settings.seed
+            random_state=settings.seed,
         )
 
 
@@ -44,7 +50,7 @@ def split_by_ring(
     ring_ids: pd.Series,
     y: pd.Series,
     test_frac: float = 0.3,
-    seed: int | None = None
+    seed: int | None = None,
 ):
     """Hold out whole fraud rings (stratified by ring type, plus a random slice of legit nodes).
 
@@ -90,10 +96,43 @@ def split_by_ring(
     selected_legit = rng.choice(
         legit_idx,
         int(len(legit_idx) * test_frac),
-        replace=False
+        replace=False,
     )
 
     is_test.loc[selected_legit] = True
 
     # Return Boolean training and testing masks.
     return ~is_test, is_test, sorted(test_rings)
+
+
+def evaluate(y_true, proba, threshold: float = 0.5) -> dict:
+    """Calculate classification metrics at the supplied probability threshold."""
+    y_true = np.asarray(y_true)
+    proba = np.asarray(proba, dtype=float)
+
+    pred = (proba >= threshold).astype(int)
+
+    p, r, f, _ = precision_recall_fscore_support(
+        y_true,
+        pred,
+        average="binary",
+        zero_division=0,
+    )
+
+    tn, fp, fn, tp = confusion_matrix(
+        y_true,
+        pred,
+        labels=[0, 1],
+    ).ravel()
+
+    return {
+        "roc_auc": float(roc_auc_score(y_true, proba)),
+        "pr_auc": float(average_precision_score(y_true, proba)),
+        "precision": float(p),
+        "recall": float(r),
+        "f1": float(f),
+        "tp": int(tp),
+        "fp": int(fp),
+        "fn": int(fn),
+        "tn": int(tn),
+    }

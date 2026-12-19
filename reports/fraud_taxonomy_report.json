@@ -1,6 +1,6 @@
 {
     "report_version": "1.0",
-    "generated_at_utc": "2026-12-16T16:36:30.946242+00:00",
+    "generated_at_utc": "2026-12-19T18:02:32.337188+00:00",
     "report_title": "Syndicated Fraud Taxonomy Report",
     "methodology": {
         "classification_method": "Heuristic graph-based rules",

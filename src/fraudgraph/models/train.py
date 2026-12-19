@@ -2,6 +2,10 @@
 """Week 3: train a fraud classifier on graph-derived features (XGBoost; sklearn fallback)."""
 from __future__ import annotations
 
+import json
+from pathlib import Path
+
+import joblib
 import numpy as np
 import pandas as pd
 from sklearn.metrics import (
@@ -10,7 +14,9 @@ from sklearn.metrics import (
     precision_recall_fscore_support,
     roc_auc_score,
 )
+
 from fraudgraph.config import settings
+from fraudgraph.models.features import STRUCT_COLS
 
 
 def make_classifier(scale_pos_weight: float = 1.0):
@@ -41,7 +47,7 @@ def make_classifier(scale_pos_weight: float = 1.0):
 
 
 def ring_type(ring_id: str) -> str:
-    """'RING_CIRC_3' -> 'CIRC'. On real data replace with your own typology / case-id grouping."""
+    """'RING_CIRC_3' -> 'CIRC'."""
     parts = str(ring_id).split("_")
     return parts[1] if len(parts) > 2 else "OTHER"
 
@@ -52,11 +58,7 @@ def split_by_ring(
     test_frac: float = 0.3,
     seed: int | None = None,
 ):
-    """Hold out whole fraud rings (stratified by ring type, plus a random slice of legit nodes).
-
-    This measures generalisation to unseen syndicates. A plain random node split
-    leaks ring neighbours between train and test and gives inflated scores.
-    """
+    """Hold out whole fraud rings plus a random slice of legitimate records."""
     rng = np.random.default_rng(
         settings.seed if seed is None else seed
     )
@@ -101,7 +103,6 @@ def split_by_ring(
 
     is_test.loc[selected_legit] = True
 
-    # Return Boolean training and testing masks.
     return ~is_test, is_test, sorted(test_rings)
 
 
@@ -135,4 +136,115 @@ def evaluate(y_true, proba, threshold: float = 0.5) -> dict:
         "fp": int(fp),
         "fn": int(fn),
         "tn": int(tn),
+    }
+
+
+def train(
+    features: pd.DataFrame,
+    y: pd.Series,
+    ring_ids: pd.Series,
+    out_dir: Path | None = None,
+) -> dict:
+    """Compare feature groups across repeated ring-held-out splits and save a final model."""
+    out_dir = Path(out_dir or settings.artifacts_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    emb_cols = [
+        c for c in features.columns
+        if c.startswith("emb_")
+    ]
+
+    feature_sets = {
+        "structural_only": STRUCT_COLS,
+        "embeddings_only": emb_cols,
+        "embeddings+structural": STRUCT_COLS + emb_cols,
+    }
+
+    n_splits = 5
+    runs: dict[str, list[dict]] = {
+        name: [] for name in feature_sets
+    }
+    all_test_rings = []
+
+    for i in range(n_splits):
+        tr, te, test_rings = split_by_ring(
+            ring_ids.reindex(features.index),
+            y.reindex(features.index),
+            seed=settings.seed + i,
+        )
+
+        all_test_rings.append(test_rings)
+
+        spw = float(
+            (y[tr] == 0).sum()
+            / max(1, (y[tr] == 1).sum())
+        )
+
+        for name, cols in feature_sets.items():
+            algo, clf = make_classifier(spw)
+
+            clf.fit(
+                features.loc[tr, cols],
+                y[tr],
+            )
+
+            probabilities = clf.predict_proba(
+                features.loc[te, cols]
+            )[:, 1]
+
+            runs[name].append(
+                evaluate(y[te], probabilities)
+            )
+
+    results = {
+        "algorithm": algo,
+        "n_splits": n_splits,
+        "test_rings_per_split": all_test_rings,
+        "ablation": {},
+    }
+
+    for name, rs in runs.items():
+        df = pd.DataFrame(rs)
+
+        results["ablation"][name] = {
+            **df.mean().to_dict(),
+            **{
+                f"{c}_std": float(df[c].std())
+                for c in ("roc_auc", "pr_auc", "recall")
+            },
+        }
+
+    # Refit the final model on all labelled data.
+    cols = feature_sets["embeddings+structural"]
+
+    spw = float(
+        (y == 0).sum()
+        / max(1, (y == 1).sum())
+    )
+
+    _, clf = make_classifier(spw)
+    clf.fit(features[cols], y)
+
+    joblib.dump(
+        {
+            "model": clf,
+            "columns": cols,
+            "algorithm": algo,
+        },
+        out_dir / "model.joblib",
+    )
+
+    (out_dir / "metrics.json").write_text(
+        json.dumps(results, indent=2)
+    )
+
+    scores = pd.Series(
+        clf.predict_proba(features[cols])[:, 1],
+        index=features.index,
+        name="risk",
+    )
+
+    return {
+        "results": results,
+        "scores": scores,
     }

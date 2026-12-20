@@ -1,6 +1,9 @@
 
+import copy
+
 import numpy as np
 import pandas as pd
+
 from fraudgraph.models import train as trainer
 
 
@@ -39,3 +42,39 @@ def test_evaluate_perfect_scores():
         and m["precision"] == 1.0
         and m["recall"] == 1.0
     )
+
+
+def test_features_are_label_free(graphs):
+    """No feature may be derived from is_fraud (leakage guard)."""
+    from fraudgraph.analytics import communities, cycles, embeddings, metrics
+    from fraudgraph.models.features import build_features
+
+    g, u, d = graphs
+    part = communities.louvain(u)
+
+    args = lambda uu: (
+        uu,
+        metrics.node_metrics(uu, 30),
+        embeddings.node2vec(
+            uu,
+            dim=8,
+            num_walks=2,
+            walk_len=10,
+            seed=1,
+        ),
+        part,
+        communities.community_table(uu, part),
+        cycles.cycle_participation([], d.nodes),
+        cycles.round_trip_table(d),
+    )
+
+    f1 = build_features(*args(u))
+
+    u2 = copy.deepcopy(u)
+    for n in u2.nodes:
+        if "is_fraud" in u2.nodes[n]:
+            u2.nodes[n]["is_fraud"] = 1 - u2.nodes[n]["is_fraud"]
+
+    f2 = build_features(*args(u2))
+
+    pd.testing.assert_frame_equal(f1, f2)

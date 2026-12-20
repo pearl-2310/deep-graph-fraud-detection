@@ -2,6 +2,7 @@
 
 Run:  uvicorn fraudgraph.api.main:app --reload      then open  http://localhost:8000/docs
 """
+
 from __future__ import annotations
 
 from contextlib import asynccontextmanager
@@ -16,7 +17,7 @@ state: dict = {}
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    state["scorer"] = Scorer()      # loads artifacts/ produced by `python -m fraudgraph.pipeline`
+    state["scorer"] = Scorer()  # loads artifacts/ produced by `python -m fraudgraph.pipeline`
     yield
     state.clear()
 
@@ -26,8 +27,11 @@ app = FastAPI(title="Syndicated Fraud Graph API", version="0.1.0", lifespan=life
 
 class NewEntity(BaseModel):
     kind: str = Field("account", pattern="^(user|account)$")
-    neighbors: list[str] = Field(..., min_length=1, description="IDs of existing nodes this entity is linked to "
-                                 "(its owner, device, IP, counterparties).")
+    neighbors: list[str] = Field(
+        ...,
+        min_length=1,
+        description="IDs of existing nodes this entity is linked to (its owner, device, IP, counterparties).",
+    )
 
 
 @app.get("/health")

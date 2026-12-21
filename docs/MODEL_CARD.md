@@ -8,3 +8,7 @@ suspicious clusters first. It is not an automated decision-maker and a flag is n
 Features are derived only from graph structure (degree, clustering, community statistics, shared device / IP exposure,
 cycle participation, round-trip flow and node embeddings). No feature reads the fraud label.
 
+## Evaluation
+Evaluated on held-out *rings* (stratified by ring type) so test fraud comes from syndicates never seen in training, repeated
+over several splits. See `artifacts/metrics.json` after running the pipeline, and the ablation table in the taxonomy report.
+

@@ -10,3 +10,7 @@ def permutation_importance_table(model, X: pd.DataFrame, y, n_repeats: int = 5, 
     r = permutation_importance(model, X, y, n_repeats=n_repeats, random_state=seed, scoring="average_precision")
     return (pd.DataFrame({"feature": X.columns, "importance": r.importances_mean, "std": r.importances_std})
             .sort_values("importance", ascending=False).reset_index(drop=True))
+
+
+def top_features(table: pd.DataFrame, k: int = 10) -> pd.DataFrame:
+    return table.head(k)

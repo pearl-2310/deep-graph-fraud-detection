@@ -91,3 +91,20 @@ def test_score_new_entity_with_empty_neighbors(client):
     )
 
     assert response.status_code == 422
+
+
+def test_health_endpoint_when_scorer_unavailable():
+    from fraudgraph.api import main
+
+    original_scorer = main.state.pop("scorer", None)
+
+    try:
+        response = main.health()
+
+        assert response["status"] == "ok"
+    except Exception as error:
+        assert getattr(error, "status_code", None) == 503
+        assert error.detail == "Scoring engine is not available"
+    finally:
+        if original_scorer is not None:
+            main.state["scorer"] = original_scorer

@@ -415,7 +415,7 @@ elif page == "Community Explorer":
         col1.metric("Nodes", len(members))
         col2.metric("Edges", full_community_graph.number_of_edges())
         col3.metric("Accounts", int(info["n_accounts"]))
-        col4.metric("Fraud Rate", f"{info['fraud_rate']:.2%}")
+       col4.metric("Fraud Rate","N/A" if pd.isna(info["fraud_rate"]) else f"{info['fraud_rate']:.2%}",)
 
     st.subheader("Community Network")
 

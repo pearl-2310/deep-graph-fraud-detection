@@ -52,7 +52,7 @@ Ground-truth fields must remain separate from predictive properties.
 | Relationship direction preservation | Implemented |
 | Ground-truth separation | Implemented |
 | Adapter unit tests | 13 passed |
-| Full regression suite | 112 passed |
+| Full regression suite | 113 passed |
 | Live Neo4j connectivity | Pending |
 | Persistent database integration | Pending |
 | Database-backed performance testing | Pending |
@@ -110,7 +110,7 @@ pytest -q tests graph_analytics\test
 
 Latest result:
 
-`112 passed in 21.47s`
+`113 passed in 17.25s (2026-12-23)`
 
 Additional checks:
 

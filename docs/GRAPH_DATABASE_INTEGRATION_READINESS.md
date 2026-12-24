@@ -160,3 +160,15 @@ Latest environment update (2026-12-24):
 - Authentication, constraints, persistent writes, rollback/retry, and performance checks remain pending.
 
 The project has a tested Neo4j adapter implementation, but database integration must not be marked complete until live database validation succeeds.
+
+## 11. AuraDB Recovery Investigation (2026-12-24)
+
+- Browser Query access verified.
+- Database currently reports zero nodes and zero relationships.
+- No constraints were found.
+- Only default token lookup indexes were observed.
+- Python SSL verification fixed.
+- Python authentication remains pending.
+- Existing Free instance preserved; no deletion or paid upgrade performed.
+
+Live database integration remains unverified.

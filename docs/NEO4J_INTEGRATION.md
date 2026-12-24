@@ -176,3 +176,24 @@ Pending:
 
 Do not describe the database integration as production-verified until these pending checks are completed.
 
+
+## 11. AuraDB Recovery Investigation (2026-12-24)
+
+Verified:
+- AuraDB Free instance is RUNNING.
+- Browser Query connection works.
+- `RETURN 1 AS connection_test` succeeded.
+- `SHOW CURRENT USER` returned the Aura console-admin role.
+- `SHOW CONSTRAINTS` returned no records.
+- `SHOW INDEXES` showed two default token lookup indexes.
+- Graph data count: 0 nodes and 0 relationships.
+- Python SSL certificate verification now succeeds.
+- Python authentication is still rejected with Unauthorized.
+
+Pending:
+- Resolve Python database authentication.
+- Verify live Neo4j connectivity through Python.
+- Verify constraints and persistent graph writes.
+- Validate rollback, retry, and performance.
+
+The existing Free instance has not been deleted or modified.

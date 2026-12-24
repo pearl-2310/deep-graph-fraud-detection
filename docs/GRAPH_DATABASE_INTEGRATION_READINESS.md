@@ -153,4 +153,10 @@ Any future dataset or canonical schema changes require team agreement and must n
 
 **Live Neo4j integration: Pending**
 
+Latest environment update (2026-12-24):
+- AuraDB instance resumed.
+- DNS resolution successful.
+- Python connectivity blocked by SSL certificate verification.
+- Authentication, constraints, persistent writes, rollback/retry, and performance checks remain pending.
+
 The project has a tested Neo4j adapter implementation, but database integration must not be marked complete until live database validation succeeds.

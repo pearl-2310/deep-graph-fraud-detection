@@ -20,7 +20,7 @@ def graphsage_embeddings(u: nx.Graph, dim: int | None = None, epochs: int = 30, 
     idx = {n: i for i, n in enumerate(nodes)}
     ei = torch.tensor([[idx[a], idx[b]] for a, b in u.edges()] + [[idx[b], idx[a]] for a, b in u.edges()]).t().contiguous()
 
-    # label-free input features: node kind one-hot + log degree
+    
     kinds = ["user", "account", "device", "ip"]
     x = np.zeros((len(nodes), len(kinds) + 1), dtype="float32")
     for n, i in idx.items():
@@ -55,7 +55,6 @@ def graphsage_embeddings(u: nx.Graph, dim: int | None = None, epochs: int = 30, 
     with torch.no_grad():
         z = model(x, ei).numpy()
     return pd.DataFrame(z, index=nodes, columns=[f"emb_{i}" for i in range(z.shape[1])])
-
 
 if __name__ == "__main__":
     from fraudgraph.data.generate import load

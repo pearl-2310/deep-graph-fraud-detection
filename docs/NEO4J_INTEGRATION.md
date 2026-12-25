@@ -223,3 +223,30 @@ Still pending:
 
 These smoke tests verify live connectivity and basic node/relationship
 adapter operations. They do not establish production readiness.
+
+## 13. Live AuraDB Transaction Validation (2026-12-25)
+
+Additional transaction-level verification was completed successfully
+against the running AuraDB Free instance.
+
+Verified:
+- Temporary test nodes created successfully.
+- A relationship with a missing endpoint was rejected.
+- Atomic rollback was verified for the failed relationship batch.
+- Repeating an identical relationship write did not create duplicates.
+- All temporary test data was removed successfully.
+
+The missing `Transaction` label notification occurred during the
+intentional missing-endpoint test. It did not cause the test to fail.
+
+No uniqueness constraints were created. No project dataset records
+were imported or modified.
+
+Remaining:
+- Live uniqueness constraint creation and verification (requires
+  separate approval).
+- Database-backed performance and resource benchmarks.
+
+Live connectivity, node writes, directed relationship writes,
+rollback, retry/idempotency, and temporary-data cleanup are verified.
+Production readiness is not established.

@@ -55,6 +55,8 @@ Ground-truth fields must remain separate from predictive properties.
 | Full regression suite | 113 passed |
 | Live Neo4j connectivity | Verified against AuraDB |
 | Live node and relationship write smoke tests | Verified; temporary records cleaned up |
+| Live missing-endpoint rejection and atomic rollback | Verified |
+| Live repeated relationship write / idempotency | Verified; no duplicates |
 | Database-backed performance testing | Pending |
 
 ## 4. Adapter Design
@@ -128,14 +130,9 @@ Consequently, a live Neo4j instance has not yet been started or verified.
 
 ## 8. Remaining Work
 
-1. Make a Neo4j database instance available.
-2. Configure credentials using environment variables.
-3. Verify database connectivity.
-4. Create and inspect uniqueness constraints.
-5. Run actual node and relationship writes.
-6. Test missing-endpoint rollback and idempotent reloading against the database.
-7. Run database-backed performance and resource benchmarks.
-8. Record the actual database version and verification results.
+1. Create and inspect uniqueness constraints (requires separate approval).
+2. Run database-backed performance and resource benchmarks.
+3. Record benchmark conditions and actual database resource observations.
 
 ## 9. Dataset Governance
 
@@ -193,3 +190,32 @@ Still pending:
 
 Live connectivity and basic node/relationship adapter operations are verified.
 Full production readiness is not yet established.
+
+
+## 13. Live AuraDB Transaction Validation (2026-12-25)
+
+Additional live transaction checks completed successfully:
+
+| Check | Result |
+|---|---|
+| Temporary node creation | Passed |
+| Missing relationship endpoint rejection | Passed |
+| Atomic relationship-batch rollback | Passed |
+| Repeated relationship write | Passed; no duplicates |
+| Temporary test-data cleanup | Passed |
+
+The missing `Transaction` label warning was emitted during the
+intentional missing-endpoint test. The test itself passed.
+
+No uniqueness constraints were created. The project dataset remains
+untouched.
+
+**Verified:** Live connectivity, node and relationship writes,
+directed relationship behavior, missing-endpoint rejection,
+transaction rollback, idempotent repeated writes, and cleanup.
+
+**Pending:** Live uniqueness constraint creation and verification,
+plus database-backed performance and resource benchmarks.
+
+**Assessment:** Live adapter transaction behavior is verified.
+Production readiness is not established.

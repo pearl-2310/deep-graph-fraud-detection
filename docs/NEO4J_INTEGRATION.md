@@ -197,3 +197,29 @@ Pending:
 - Validate rollback, retry, and performance.
 
 The existing Free instance has not been deleted or modified.
+
+
+## 12. Live AuraDB Adapter Verification (2026-12-25)
+
+Verified successfully against the running AuraDB Free instance using the
+Neo4j Python driver and the project adapter:
+
+- Python driver connectivity and authentication.
+- Temporary Customer node creation through `write_nodes()`.
+- Node read-back and property verification.
+- Temporary node cleanup and cleanup verification.
+- Temporary Customer-to-Account `OWNS` relationship creation through
+  `write_relationships()`.
+- Directed relationship read-back verification.
+- Cleanup of both temporary relationship-test nodes.
+
+Both live smoke tests passed. All temporary test records were removed.
+The existing project dataset was not modified.
+
+Still pending:
+- Live uniqueness constraint creation and verification.
+- Live rollback and retry validation.
+- Database-backed performance and resource benchmarks.
+
+These smoke tests verify live connectivity and basic node/relationship
+adapter operations. They do not establish production readiness.

@@ -53,8 +53,8 @@ Ground-truth fields must remain separate from predictive properties.
 | Ground-truth separation | Implemented |
 | Adapter unit tests | 13 passed |
 | Full regression suite | 113 passed |
-| Live Neo4j connectivity | Pending |
-| Persistent database integration | Pending |
+| Live Neo4j connectivity | Verified against AuraDB |
+| Live node and relationship write smoke tests | Verified; temporary records cleaned up |
 | Database-backed performance testing | Pending |
 
 ## 4. Adapter Design
@@ -172,3 +172,24 @@ The project has a tested Neo4j adapter implementation, but database integration 
 - Existing Free instance preserved; no deletion or paid upgrade performed.
 
 Live database integration remains unverified.
+
+
+## 12. Live AuraDB Adapter Verification (2026-12-25)
+
+Verified successfully against the running AuraDB Free instance:
+
+- Python driver connectivity and authentication.
+- Adapter node write and read-back.
+- Adapter directed `OWNS` relationship write and read-back.
+- Cleanup of all temporary test records.
+
+Both live adapter smoke tests passed. The existing project dataset was not
+modified.
+
+Still pending:
+- Live uniqueness constraint creation and verification.
+- Live rollback and retry validation.
+- Database-backed performance and resource benchmarks.
+
+Live connectivity and basic node/relationship adapter operations are verified.
+Full production readiness is not yet established.

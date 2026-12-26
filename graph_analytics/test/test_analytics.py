@@ -1,6 +1,7 @@
+"""Tests for graph metrics, community detection, embeddings and PageRank variants."""
+import networkx as nx
 
-
-from fraudgraph.analytics import communities, embeddings, metrics
+from fraudgraph.analytics import communities, embeddings, metrics, ranking
 
 
 def test_metrics_and_paths(graphs):
@@ -24,3 +25,10 @@ def test_embeddings_shape_and_sanity(graphs):
     emb = embeddings.node2vec(u, dim=16, num_walks=4, walk_len=15)
     assert emb.shape == (u.number_of_nodes(), 16)
     assert embeddings.embedding_sanity(emb, u, n_pairs=300)["passes"]
+
+
+def test_ppr_ranks_seed_neighbourhood_higher():
+    g = nx.path_graph(10)
+    nx.set_edge_attributes(g, 1, "weight")
+    pr = ranking.personalized_pagerank(g, [0])
+    assert pr[1] > pr[9]

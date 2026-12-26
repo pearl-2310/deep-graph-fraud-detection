@@ -16,3 +16,6 @@ over several splits. See `artifacts/metrics.json` after running the pipeline, an
 The bundled dataset is synthetic; real rings are noisier. Precision at a fixed threshold depends on the base fraud rate.
 Shared devices (families, offices) can create false positives. New-entity scoring is an approximation.
 
+## Maintenance
+Re-train when the graph changes materially, re-check the threshold on recent confirmed cases, and monitor flagged-cluster
+precision reported by investigators.

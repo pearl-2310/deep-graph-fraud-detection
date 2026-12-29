@@ -10,3 +10,8 @@ def ring_recovery(part: dict, ring_ids: dict) -> dict[str, float]:
         if isinstance(r, str) and n in part:
             by_ring.setdefault(r, []).append(n)
     return {r: Counter(part[n] for n in nodes).most_common(1)[0][1] / len(nodes) for r, nodes in by_ring.items()}
+
+
+def mean_ring_recovery(part: dict, ring_ids: dict) -> float:
+    vals = list(ring_recovery(part, ring_ids).values())
+    return sum(vals) / len(vals) if vals else 0.0
